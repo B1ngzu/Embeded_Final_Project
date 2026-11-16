@@ -29,25 +29,82 @@
 
 ```mermaid
 flowchart LR
-  subgraph Node["โหนดดักยุง (ESP32-S3)"]
-    MIC[INMP441<br/>I2S mic] --> AI1[TinyML<br/>mosquito vs noise]
-    DS[DS18B20] --> CTRL[Actuator control]
-    AI1 --> CTRL
-    CTRL --> FAN[Fan 120 mm]
-    CTRL --> SERVO[Servo flap]
-    CTRL --> HEAT[Heater film]
+  subgraph Node["Sensor node · ESP32-S3 (trap-01)"]
+    MIC["INMP441<br/>I2S 16 kHz"] --> AI1["TinyML<br/>mosquito vs noise"]
+    DS["DS18B20<br/>1-Wire"] --> PID["Heater PID"]
+    AI1 --> CTRL["Actuator control"]
+    PID --> HEAT["Heater film<br/>IRLZ44N"]
+    CTRL --> FAN["Fan 120 mm<br/>PWM 25 kHz + TACH"]
+    CTRL --> SERVO["Servo flap<br/>MG996R"]
+    TX["ESP-NOW TX<br/>seq + ACK/retry"]
+    MIC --> TX
+    DS --> TX
+    AI1 --> TX
   end
-  subgraph GW["เกตเวย์ (ESP32-S3)"]
-    SCD[SCD40] --> AGG[Aggregate + predict]
-    BH[BH1750] --> AGG
-    LD[LD2410C] --> AGG
-    AGG --> BUF[(Flash buffer)]
+
+  subgraph GW["Gateway · ESP32-S3"]
+    RX["ESP-NOW RX<br/>callback → queue"] --> ACK["ackTask (prio 5)<br/>ACK + dedup"]
+    ACK --> PQ[["pubQueue"]]
+    SCD["SCD40<br/>I2C 0x62"] --> ENV["publishEnv()<br/>every 5 s"]
+    BH["BH1750<br/>I2C 0x23"] --> ENV
+    LD["LD2410C<br/>UART + OUT"] --> ENV
+    PQ --> PUB["loop(): MQTT publish<br/>PubSubClient + TLS"]
+    ENV --> PUB
+    BUF[("Flash buffer<br/>(planned)")]
   end
-  Node -- "ESP-NOW<br/>ack / retry" --> GW
-  GW -- "MQTT over TLS" --> CLOUD[(Cloud DB)]
-  CLOUD --> DASH[Dashboard]
-  CLOUD --> LINE[LINE Messaging API]
-  GW -- "lure on / off" --> Node
+
+  subgraph Cloud["Cloud"]
+    EMQX["EMQX Serverless<br/>MQTT broker"]
+    DB[("Data logger / DB<br/>(planned, M5)")]
+  end
+
+  TX -- "ESP-NOW (2.4 GHz)<br/>packed struct Msg" --> RX
+  ACK -- "ACK (same seq)" --> TX
+  PUB -- "MQTT over TLS :8883<br/>moztrap/#" --> EMQX
+  EMQX -- "MQTT over WSS :8084" --> DASH["Web dashboard<br/>dashboard/index.html"]
+  EMQX --> DB
+  EMQX --> LINE["LINE Messaging API<br/>(planned, M6)"]
+  PUB -. "lure on/off (planned)" .-> TX
+```
+
+| ชั้น | อุปกรณ์ / บริการ | หน้าที่ |
+| --- | --- | --- |
+| Sensor node | ESP32-S3 DevKitC-1 N16R8 | อ่านไมค์และอุณหภูมิ รัน AI คุมพัดลม เซอร์โว ฮีตเตอร์ ส่งข้อมูลไป gateway ผ่าน ESP-NOW (M3: ไม่ส่งขึ้น cloud ตรง) |
+| Gateway | ESP32-S3 DevKitC-1 N16R8 | รับ ESP-NOW ตอบ ACK ตัด duplicate อ่าน sensor ของตัวเอง แล้ว publish JSON ผ่าน MQTT/TLS |
+| Cloud | EMQX Serverless (`*.emqxsl.com`) | MQTT broker, TLS 8883 สำหรับ gateway, WSS 8084 (`/mqtt`) สำหรับ dashboard |
+| Dashboard | `dashboard/index.html` (mqtt.js + Chart.js) | subscribe `moztrap/#` แสดงค่าแบบ real-time, สถานะออนไลน์จาก LWT, อัตราแพ็กเก็ตหายจาก `seq` |
+
+### Data flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant N as Node (trap-01)
+  participant G as Gateway
+  participant B as EMQX (cloud)
+  participant D as Dashboard
+
+  G->>B: CONNECT (TLS, user/pass, LWT online=0)
+  G->>B: PUBLISH moztrap/gateway/online = 1 (retained)
+  D->>B: CONNECT (WSS) + SUBSCRIBE moztrap/#
+
+  loop ทุก ~2 s
+    N->>N: อ่าน DS18B20 + INMP441 (RMS dBFS)
+    N->>G: ESP-NOW Msg {type=DATA, seq, temp_c, sound_dbfs, ...}
+    G-->>N: ESP-NOW Msg {type=ACK, seq}
+    Note over N,G: ไม่ได้ ACK ใน 250 ms → ส่งซ้ำ (สูงสุด 3 ครั้ง)<br/>LOST 5 ครั้งติด → node เปลี่ยน channel หา gateway
+    G->>G: dedup ด้วย (node_id, seq)
+    G->>B: PUBLISH moztrap/trap-01/status (JSON)
+    B->>D: moztrap/trap-01/status
+  end
+
+  loop ทุก 5 s
+    G->>G: อ่าน SCD40, BH1750, LD2410C OUT
+    G->>B: PUBLISH moztrap/gateway/env (JSON)
+    B->>D: moztrap/gateway/env
+  end
+
+  Note over G,B: gateway หลุด → broker ส่ง LWT online=0 → dashboard ขึ้น "ออฟไลน์"
 ```
 
 ### Closed loop ของ AI
@@ -88,6 +145,63 @@ flowchart LR
 - ชุดผลิต CO₂ จากยีสต์, แผ่นเทปฟอยล์อะลูมิเนียมกระจายความร้อน
 - อะแดปเตอร์ 12V 2A, LM2596 (12V → 5V), IRLZ44N, ตัวเก็บประจุ 10000 µF, ตัวต้านทาน 4.7 kΩ
 
+### วงจร
+
+ภาพรวมการต่อสายบนบอร์ดทดลอง (ซ้าย = โหนด, ขวา = เกตเวย์) ดูแบบหมุน/ซูมได้ที่ [`hardware/circuit-3d.html`](hardware/circuit-3d.html) (ดาวน์โหลดแล้วเปิดในเบราว์เซอร์)
+
+![MozTrap circuit 3D](hardware/circuit-3d.png)
+
+**ไฟเลี้ยง**
+
+```mermaid
+flowchart LR
+  AD["Adapter 12V 2A"] --> R12(("12V rail"))
+  R12 --> LM["LM2596<br/>ตั้ง 5.0V ก่อนต่อโหลด"]
+  R12 --> FANP["พัดลม ขา 2 (+12V)"]
+  R12 --> HTR["ฟิล์มความร้อน สาย A"]
+  HTR --> Q["IRLZ44N Drain"]
+  Q --> GND(("GND รวม"))
+  LM --> R5(("5V rail"))
+  R5 --> ESPN["ESP32 โหนด ขา 5V"]
+  R5 --> SV["MG996R (+)"]
+  R5 --> CAP["10000 µF"]
+  ESPN --> R33(("3V3 ของโหนด"))
+  R33 --> MICV["INMP441 VDD"]
+  R33 --> DSV["DS18B20 +"]
+  USB["USB 5V"] --> ESPG["ESP32 เกตเวย์"]
+  ESPG --> LDV["LD2410C VCC (5V)"]
+  ESPG --> I2CV["SCD40 / BH1750 VCC (3V3)"]
+```
+
+**สัญญาณ**
+
+```mermaid
+flowchart LR
+  subgraph N["ESP32-S3 โหนด"]
+    G4[GPIO4]; G5[GPIO5]; G6[GPIO6]; G7[GPIO7]
+    G15[GPIO15]; G16[GPIO16]; G17[GPIO17]; G18[GPIO18]
+  end
+  G4 -- SCK --> MIC[INMP441]
+  G5 -- WS --> MIC
+  MIC -- SD --> G6
+  G7 <-->|1-Wire DAT| DS[DS18B20]
+  G15 -- "PWM 25 kHz" --> FAN[Arctic P12 Pro PST]
+  FAN -- "TACH (4.7k pull-up)" --> G16
+  G17 -- "PWM 50 Hz" --> SV[MG996R]
+  G18 -- "Gate (4.7k pull-down)" --> Q[IRLZ44N]
+
+  subgraph G["ESP32-S3 เกตเวย์"]
+    H15[GPIO15 SDA]; H16[GPIO16 SCL]; H17[GPIO17 TX]; H18[GPIO18 RX]; H8[GPIO8]
+  end
+  H15 <-->|I2C| SCD[SCD40 0x62]
+  H16 --> SCD
+  H15 <-->|I2C| BH[BH1750 0x23]
+  H16 --> BH
+  H17 -- "UART 256000" --> LD[LD2410C]
+  LD -- "UART" --> H18
+  LD -- "OUT (HIGH = มีคน)" --> H8
+```
+
 ### การต่อขา
 
 ขาสัญญาณทั้งหมดอยู่บนหัวต่อ **J1** ของ DevKitC-1
@@ -123,14 +237,17 @@ flowchart LR
 
 ```
 .
-├── node/            # เฟิร์มแวร์โหนด (FreeRTOS, I2S, inference, actuator control)
-├── gateway/         # เฟิร์มแวร์เกตเวย์ (ESP-NOW, sensors, MQTT/TLS, flash buffer)
+├── node/              # เฟิร์มแวร์โหนด: ESP-NOW + ACK/retry, DS18B20, INMP441 (→ TinyML, actuator)
+├── gateway/           # เฟิร์มแวร์เกตเวย์: ackTask, dedup, MQTT/TLS + LWT, SCD40/BH1750/LD2410C
+│   └── emqxsl-ca.crt  # root CA ของ EMQX (DigiCert Global Root G2)
+├── dashboard/         # index.html: MQTT over WSS + Chart.js
 ├── ai/
-│   ├── audio/       # สคริปต์เตรียมข้อมูลเสียง + ไลบรารีที่ export จาก Edge Impulse
-│   └── predict/     # โมเดลทำนายช่วงยุงออก
-├── dashboard/       # เว็บแดชบอร์ด + LINE notification
-├── hardware/        # ผังวงจร, BOM, โมเดล 3D ตัวเครื่อง
-├── docs/            # proposal, test plan, ผลการทดสอบ, รายงาน
+│   ├── audio/         # ข้อมูลเสียง + ไลบรารีจาก Edge Impulse
+│   └── predict/       # โมเดลทำนายช่วงยุงออก
+├── hardware/          # circuit-3d.html (โมเดลวงจร 3D), circuit-3d.png
+├── tests/mic_test/    # ทดสอบไมค์ INMP441 อย่างเดียว
+├── tools/             # setup_mac.sh, sim_gateway.py (mock สำหรับเทสเท่านั้น)
+├── docs/              # HANDOFF.md, CHECKSHEET.md (คำสั่งเช็ก/flash/debug)
 └── README.md
 ```
 
@@ -140,22 +257,34 @@ flowchart LR
 
 ### 1. เฟิร์มแวร์
 
-ต้องมี Arduino IDE 2.x หรือ PlatformIO พร้อม ESP32 board package (Espressif)
+ต้องมี [arduino-cli](https://arduino.github.io/arduino-cli/) + ESP32 core 3.x (macOS: `tools/setup_mac.sh` ติดตั้งให้ครบ)
 
-1. Clone repository
-2. คัดลอก `node/secrets.example.h` เป็น `node/secrets.h` และ `gateway/secrets.example.h` เป็น `gateway/secrets.h` แล้วกรอกค่า
+1. Clone repository แล้วคัดลอก `gateway/secrets.example.h` → `gateway/secrets.h` และ `node/secrets.example.h` → `node/secrets.h` แล้วกรอกค่า (ไฟล์ `secrets.h` อยู่ใน `.gitignore` ห้าม commit)
    ```c
-   // gateway/secrets.h  (ไฟล์นี้อยู่ใน .gitignore ห้าม commit)
-   #define WIFI_SSID      "..."
+   // gateway/secrets.h
+   #define WIFI_SSID      "..."   // 2.4 GHz เท่านั้น
    #define WIFI_PASSWORD  "..."
-   #define MQTT_HOST      "..."
+   #define MQTT_HOST      "xxxxxxxx.ala.asia-southeast1.emqxsl.com"
    #define MQTT_PORT      8883
    #define MQTT_USER      "..."
    #define MQTT_PASSWORD  "..."
+   #define MQTT_CA_CERT   R"PEM(...)PEM"   // เนื้อหา gateway/emqxsl-ca.crt
    ```
-3. เลือกบอร์ด **ESP32S3 Dev Module** เปิด **PSRAM: OPI PSRAM**
-4. แฟลช `gateway/` ก่อน จด MAC address ที่ขึ้นใน Serial Monitor แล้วใส่ใน config ของ `node/`
-5. แฟลช `node/`
+2. เลือก FQBN ตามช่องที่เสียบ
+   ```bash
+   FQBN_USB=esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=cdc       # ช่อง USB (usbmodem*)
+   FQBN_COM=esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=default   # ช่อง COM (usbserial-*)
+   ```
+3. แฟลช gateway ก่อน แล้วจด `Gateway MAC` กับ `Wi-Fi channel` จาก Serial
+   ```bash
+   tools/bin/arduino-cli compile --fqbn $FQBN_USB -u -p /dev/cu.usbmodemXXXX gateway
+   ```
+4. ใส่ MAC/channel ลง `node/secrets.h` แล้วแฟลช node
+   ```bash
+   tools/bin/arduino-cli compile --fqbn $FQBN_COM -u -p /dev/cu.usbserial-XXXX node
+   ```
+
+คำสั่งเช็กและวิธีแก้ปัญหาทั้งหมดอยู่ใน [`docs/CHECKSHEET.md`](docs/CHECKSHEET.md)
 
 ### 2. โมเดลเสียง
 
@@ -167,34 +296,40 @@ flowchart LR
 
 ### 3. คลาวด์และแดชบอร์ด
 
-ดูรายละเอียดใน `dashboard/README.md`
+เปิด `dashboard/index.html` ในเบราว์เซอร์ ใส่ host, WSS port 8084, user/รหัส ของ EMQX แล้วกดเชื่อมต่อ (subscribe `moztrap/#`)
 
 ---
 
 ## รูปแบบข้อมูล
 
-**โหนด → เกตเวย์ (ESP-NOW, JSON)**
+**โหนด ↔ เกตเวย์ (ESP-NOW, packed struct ใน `msg.h` ต้องเหมือนกันทั้งสองฝั่ง)**
 
-```json
-{"node_id": "trap-01", "seq": 1042, "ts": 1793000000, "event": "detect", "confidence": 0.91, "heater_c": 36.4, "fan": "high"}
+```c
+typedef struct __attribute__((packed)) {
+  uint8_t  type;        // MSG_DATA = 1, MSG_ACK = 2
+  uint8_t  event;       // EV_TELEMETRY = 0, EV_DETECT = 1
+  uint32_t seq;         // +1 ต่อข้อความใหม่, ส่งซ้ำใช้เลขเดิม
+  char     node_id[12]; // "trap-01"
+  float    temp_c;      // DS18B20 (NaN ถ้าไม่มี probe)
+  float    confidence;  // ความมั่นใจของ AI ตอน EV_DETECT
+  float    sound_dbfs;  // ระดับเสียง RMS จาก INMP441
+} Msg;
 ```
 
-**เกตเวย์ → โหนด**
+- โหนดส่ง `MSG_DATA` แล้วรอ `MSG_ACK` ที่มี `seq` เดียวกัน 250 ms, ส่งซ้ำสูงสุด 3 ครั้ง
+- เกตเวย์ ACK ทุกข้อความ (รวมตัวซ้ำ) แต่ publish เฉพาะ `seq` ใหม่ของแต่ละ `node_id`
 
-```json
-{"node_id": "trap-01", "cmd": "lure", "value": "on", "seq": 77}
-```
+**MQTT topics (เกตเวย์ → EMQX)**
 
-โหนดตอบ ack ด้วย `seq` เดียวกัน ถ้าไม่ได้ ack ภายในเวลาที่กำหนดจะส่งซ้ำ
-
-**MQTT topics**
-
-| Topic | ข้อมูล |
+| Topic | ตัวอย่าง payload |
 | --- | --- |
-| `moztrap/<node_id>/event` | เหตุการณ์ตรวจพบยุงและการทำงานของตัวขับ |
-| `moztrap/<node_id>/status` | อุณหภูมิฮีตเตอร์ รอบพัดลม สถานะออนไลน์ |
-| `moztrap/gateway/env` | CO₂ อุณหภูมิ ความชื้น แสง การมีคนอยู่ |
-| `moztrap/<node_id>/cmd` | คำสั่งเปิดปิดตัวล่อ |
+| `moztrap/<node_id>/status` | `{"node_id":"trap-01","seq":62,"temp_c":28.4,"sound_dbfs":-36.9,"event":"telemetry","rx_ms":227178}` |
+| `moztrap/<node_id>/event` | `{"node_id":"trap-01","seq":63,"temp_c":28.4,"sound_dbfs":-18.2,"event":"detect","confidence":0.91,"rx_ms":229180}` |
+| `moztrap/gateway/env` | `{"co2_ppm":812,"temp_c":27.9,"rh":61.5,"lux":143,"presence":1,"ms":231180}` |
+| `moztrap/gateway/online` | `1` / `0` (retained, `0` มาจาก LWT ตอนเกตเวย์หลุด) |
+| `moztrap/<node_id>/cmd` | คำสั่งเปิดปิดตัวล่อ (planned) |
+
+ค่าที่ sensor ยังไม่ได้ต่อหรืออ่านไม่ได้จะเป็น `null`
 
 ---
 
@@ -202,10 +337,10 @@ flowchart LR
 
 | ข้อ | สิ่งที่ทำ |
 | --- | --- |
-| E1 RTOS multitasking | FreeRTOS บนโหนด: task รับเสียง (I2S DMA), inference, ควบคุมตัวขับ, สื่อสาร เชื่อมด้วย queue และ event group |
+| E1 RTOS multitasking | เกตเวย์: ESP-NOW callback → `rxQueue` → `ackTask` (priority 5) → `pubQueue` → `loop()` publish ทำให้ ACK ไม่ต้องรอ TLS · โหนด (planned): task รับเสียง (I2S DMA), inference, ควบคุมตัวขับ |
 | E2 Interrupt-driven I/O | นับรอบพัดลมจาก TACH และอ่าน OUT ของ LD2410C ด้วย interrupt |
-| E4 Reliable communication | ESP-NOW พร้อม ack/retry และ sequence number, เกตเวย์พักข้อมูลลง flash ตอนออฟไลน์แล้วส่งย้อนหลัง |
-| E5 Security | MQTT over TLS พร้อม username/password, ความลับอยู่ในไฟล์ที่ไม่ commit |
+| E4 Reliable communication | ESP-NOW พร้อม `seq` + ACK + retry 3×250 ms, dedup ที่เกตเวย์, โหนดหา channel ใหม่เองเมื่อหลุด, MQTT reconnect แบบ non-blocking + LWT · (planned) พักข้อมูลลง flash ตอนออฟไลน์ |
+| E5 Security | MQTT over TLS ตรวจ certificate ด้วย root CA, username/password, ความลับอยู่ใน `secrets.h` / `.env` ที่ไม่ commit |
 | E7 On-device AI | โมเดลตรวจจับเสียงยุงรันบน ESP32-S3 |
 
 ---

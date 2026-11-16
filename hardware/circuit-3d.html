@@ -1,0 +1,493 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>MozTrap วงจร 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 3D bench (node left, gateway right) beside a parts list; pin map tables under the stage; stacks on phones */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --fg:#1b2420; --muted:#5d6b65; --line:#d3dbd7; --grid:#e8eeeb;
+  --accent:#1f7a6a; --ctl:#e7edea; --ctl-on:#1f7a6a; --ctl-on-fg:#ffffff; --gnd:#3a4440;
+  --sans:"IBM Plex Sans Thai",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412; --gnd:#9aa6a0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412; --gnd:#9aa6a0; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 32px}
+.wrap{max-width:1220px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px;text-wrap:balance}
+h2{font-size:17px;font-weight:600;margin:0}
+.sub{color:var(--muted);margin:0;max-width:72ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+#view{width:100%;height:min(66vh,600px);min-height:380px;position:relative}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+.tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;max-width:270px;padding:8px 10px;background:var(--panel);color:var(--fg);
+  border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tip b{display:block;font-weight:600;font-size:14px}.tip span{display:block;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.seg{display:inline-flex;gap:2px;background:var(--ctl);border-radius:8px;padding:2px}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--ctl);border:0;border-radius:6px;padding:8px 12px;cursor:pointer;min-height:38px}
+.seg button{background:transparent}
+button[aria-pressed="true"]{background:var(--ctl-on);color:var(--ctl-on-fg)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:13px;padding:0 12px 12px;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0 12px 10px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:18px;height:4px;border-radius:2px;display:inline-block}
+.parts{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;max-height:min(80vh,760px);overflow:auto}
+.parts h2{font-size:13px;color:var(--muted);letter-spacing:.03em;margin:10px 8px 4px}
+.part{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;width:100%;text-align:left;background:transparent;padding:8px;border-radius:6px;align-items:start}
+.part:hover{background:var(--ctl)}
+.part[aria-pressed="true"]{background:var(--ctl);outline:2px solid var(--accent)}
+.part .dot{width:14px;height:14px;border-radius:50%;margin-top:4px;box-shadow:0 0 0 1px var(--line)}
+.part b{display:block;font-weight:600}.part span{color:var(--muted);font-size:13px}
+.pins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+.tbl h2{padding:12px 14px 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 14px;border-top:1px solid var(--grid);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600}
+td.p{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.note{color:var(--muted);font-size:13px;margin:0}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>MozTrap วงจร 3D</h1>
+    <p class="sub">โมเดลการต่อสายบนบอร์ดทดลอง ซ้ายคือโหนดดักยุง ขวาคือเกตเวย์ ชี้ที่สายหรือชิ้นส่วนเพื่อดูว่าต่อจากขาไหนไปไหน กดชื่อในรายการเพื่อพาไปดูชิ้นนั้นพร้อมสายของมัน</p>
+  </header>
+  <div class="grid">
+    <div class="stage">
+      <div id="view" aria-label="โมเดล 3 มิติของวงจรโหนดและเกตเวย์"></div>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="มุมมอง">
+          <button id="vAll" aria-pressed="true">ทั้งหมด</button>
+          <button id="vNode" aria-pressed="false">โหนด</button>
+          <button id="vGw" aria-pressed="false">เกตเวย์</button>
+        </div>
+        <button id="bGnd" aria-pressed="true">สาย GND</button>
+        <button id="bLbl" aria-pressed="true">ป้ายชื่อ</button>
+        <button id="bRot" aria-pressed="false">หมุนอัตโนมัติ</button>
+      </div>
+      <div class="legend">
+        <span><i style="background:#e0402f"></i>12V</span><span><i style="background:#f08a12"></i>5V</span>
+        <span><i style="background:#e86aa8"></i>3.3V</span><span><i style="background:var(--gnd)"></i>GND</span>
+        <span>สีอื่น = สัญญาณ แยกตามอุปกรณ์</span>
+      </div>
+      <p class="hint">ลากเพื่อหมุน เลื่อนล้อหรือบีบนิ้วเพื่อซูม คลิกขวาลากเพื่อเลื่อน · ขา J1 นับ 1 (3V3) จากฝั่งโมดูล ขา 21–22 (5V, GND) อยู่ฝั่งพอร์ต USB · แถบสีจางบนบอร์ดทดลองคือแถว 5 รูที่ต่อถึงกัน · ไฟเลี้ยงเดินผ่านราง +/− ของบอร์ด</p>
+    </div>
+    <div class="parts" id="parts"></div>
+  </div>
+
+  <div class="pins">
+    <div class="tbl"><h2>ขา J1 · โหนด</h2><table>
+      <thead><tr><th>#</th><th>ขา</th><th>ต่อกับ</th></tr></thead><tbody>
+      <tr><td class="n">1</td><td class="p"><span class="sw" style="background:#e86aa8"></span>3V3</td><td>INMP441 VDD · DS18B20 + · ตัวต้านทาน 4.7k ของ TACH</td></tr>
+      <tr><td class="n">4</td><td class="p"><span class="sw" style="background:#14a08f"></span>GPIO4</td><td>INMP441 SCK</td></tr>
+      <tr><td class="n">5</td><td class="p"><span class="sw" style="background:#14a08f"></span>GPIO5</td><td>INMP441 WS</td></tr>
+      <tr><td class="n">6</td><td class="p"><span class="sw" style="background:#14a08f"></span>GPIO6</td><td>INMP441 SD</td></tr>
+      <tr><td class="n">7</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO7</td><td>DS18B20 DAT</td></tr>
+      <tr><td class="n">8</td><td class="p"><span class="sw" style="background:#3a74e0"></span>GPIO15</td><td>พัดลม ขา 4 PWM</td></tr>
+      <tr><td class="n">9</td><td class="p"><span class="sw" style="background:#3a74e0"></span>GPIO16</td><td>พัดลม ขา 3 TACH + 4.7k ขึ้น 3V3</td></tr>
+      <tr><td class="n">10</td><td class="p"><span class="sw" style="background:#a8651c"></span>GPIO17</td><td>เซอร์โว สายส้ม</td></tr>
+      <tr><td class="n">11</td><td class="p"><span class="sw" style="background:#2f9a52"></span>GPIO18</td><td>IRLZ44N Gate + 4.7k ลง GND</td></tr>
+      <tr><td class="n">21</td><td class="p"><span class="sw" style="background:#f08a12"></span>5V</td><td>LM2596 OUT+</td></tr>
+      <tr><td class="n">22</td><td class="p"><span class="sw" style="background:var(--gnd)"></span>GND</td><td>GND รวมทุกตัว</td></tr>
+    </tbody></table></div>
+    <div class="tbl"><h2>ขา J1 · เกตเวย์</h2><table>
+      <thead><tr><th>#</th><th>ขา</th><th>ต่อกับ</th></tr></thead><tbody>
+      <tr><td class="n">1</td><td class="p"><span class="sw" style="background:#e86aa8"></span>3V3</td><td>SCD40 VCC · BH1750 VCC</td></tr>
+      <tr><td class="n">8</td><td class="p"><span class="sw" style="background:#1aa3cc"></span>GPIO15</td><td>SDA ของ SCD40 และ BH1750</td></tr>
+      <tr><td class="n">9</td><td class="p"><span class="sw" style="background:#1aa3cc"></span>GPIO16</td><td>SCL ของ SCD40 และ BH1750</td></tr>
+      <tr><td class="n">10</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO17</td><td>LD2410C RX (UART1 TX)</td></tr>
+      <tr><td class="n">11</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO18</td><td>LD2410C TX (UART1 RX)</td></tr>
+      <tr><td class="n">12</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO8</td><td>LD2410C OUT</td></tr>
+      <tr><td class="n">21</td><td class="p"><span class="sw" style="background:#f08a12"></span>5V</td><td>LD2410C VCC</td></tr>
+      <tr><td class="n">22</td><td class="p"><span class="sw" style="background:var(--gnd)"></span>GND</td><td>GND ทุกตัว · BH1750 ADDR</td></tr>
+    </tbody></table></div>
+  </div>
+  <p class="note">ขนาดและตำแหน่งเป็นแบบร่างให้เห็นภาพการต่อสาย ไม่ใช่ขนาดจริงทุกชิ้น ขาของ ESP32-S3 อิงหัวต่อ J1 ของ DevKitC-1 เช็กชื่อขาบนบอร์ดจริงอีกครั้งก่อนต่อ</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+  function isDark(){var t=document.documentElement.getAttribute('data-theme');if(t)return t==='dark';return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;}
+  var C={v12:0xe0402f,v5:0xf08a12,v33:0xe86aa8,gnd:0x3a4440,mic:0x14a08f,ds:0x8a5bd6,fan:0x3a74e0,servo:0xa8651c,heat:0x2f9a52,i2c:0x1aa3cc,ld:0x8a5bd6};
+  var GND_LIGHT=0x3a4440,GND_DARK=0x9aa6a0,PCB=0x2b3138;
+  var box=document.getElementById('view');
+  var scene=new THREE.Scene();
+  var camera=new THREE.PerspectiveCamera(38,1,0.1,500);
+  var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  box.appendChild(renderer.domElement);
+  scene.add(new THREE.AmbientLight(0xffffff,0.72));
+  var sun=new THREE.DirectionalLight(0xffffff,0.75);sun.position.set(20,50,30);scene.add(sun);
+  var controls=new THREE.OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.48;controls.minDistance=8;controls.maxDistance=180;controls.autoRotateSpeed=0.8;
+  var grid=new THREE.GridHelper(120,24,0x8a9a94,0x8a9a94);grid.material.transparent=true;grid.material.opacity=0.16;scene.add(grid);
+
+  var PARTS=[],byKey={},WIRES=[],LABELS=[],GNDMATS=[];
+  function V(x,y,z){return new THREE.Vector3(x,y,z);}
+  function part(k,name,desc,color,group){var p={k:k,name:name,desc:desc,c:color,group:group,meshes:[],wires:[]};PARTS.push(p);byKey[k]=p;return p;}
+  function mat(c,extra){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.6,metalness:0.05},extra||{}));}
+  function add(k,m){scene.add(m);byKey[k].meshes.push(m);m.userData.part=k;return m;}
+  function bx(k,w,h,d,x,y,z,c,extra){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,extra));m.position.set(x,y,z);return add(k,m);}
+  function cyl(k,r,h,x,y,z,c,extra){var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,28),mat(c,extra));m.position.set(x,y,z);return add(k,m);}
+  function lead(k,pts,c,r){return add(k,new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,r||0.05,6,false),mat(c||0xc0c6ca,{metalness:0.7,roughness:0.35})));}
+
+  // ---- labels (redrawn once the Thai web font has loaded)
+  function drawLabel(L){
+    var cv=L.cv,g=cv.getContext('2d'),f=(L.small?'500 34px ':'600 40px ')+'"IBM Plex Sans Thai",sans-serif';g.font=f;
+    var w=Math.ceil(g.measureText(L.text).width)+32,h=L.small?54:64;cv.width=w;cv.height=h;g.font=f;
+    g.fillStyle=L.small?'rgba(255,255,255,0.92)':'rgba(20,28,25,0.85)';var r=12;
+    g.beginPath();g.moveTo(r,0);g.lineTo(w-r,0);g.quadraticCurveTo(w,0,w,r);g.lineTo(w,h-r);g.quadraticCurveTo(w,h,w-r,h);g.lineTo(r,h);g.quadraticCurveTo(0,h,0,h-r);g.lineTo(0,r);g.quadraticCurveTo(0,0,r,0);g.fill();
+    g.fillStyle=L.small?'#1b2420':'#ffffff';g.textBaseline='middle';g.fillText(L.text,16,h/2+2);
+    L.tex.needsUpdate=true;var s=L.scale;L.sprite.scale.set(w/h*s,s,1);
+  }
+  function label(text,pos,opt){
+    opt=opt||{};var cv=document.createElement('canvas');var tex=new THREE.CanvasTexture(cv);tex.minFilter=THREE.LinearFilter;
+    var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.position.copy(pos);sp.renderOrder=10;scene.add(sp);
+    var L={text:text,cv:cv,tex:tex,sprite:sp,small:!!opt.small,scale:opt.small?1.0:1.25};drawLabel(L);LABELS.push(L);
+    if(opt.leader){var ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([opt.leader,V(pos.x,pos.y-L.scale*0.5,pos.z)]),new THREE.LineBasicMaterial({color:0x8a9a94}));scene.add(ln);L.line=ln;}
+    return L;
+  }
+
+  // ---- bench helpers
+  // Breadboard geometry (cm): trench at zc, 5-hole terminal strips at zc±(0.400..1.416), rails: − at zc±1.9, + at zc±2.2
+  var PITCH=0.254,TOP=0.88,SH=[0.4,0.654,0.908,1.162,1.416];
+  var holeTex=(function(){var c=document.createElement('canvas');c.width=c.height=32;var g=c.getContext('2d');g.fillStyle='#e6e0d0';g.fillRect(0,0,32,32);g.fillStyle='#8f8a7c';g.fillRect(12,12,8,8);
+    var t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(64,18);return t;})();
+  function breadboard(k,cx,z0,z1,zc,lowerRails,upperRails){
+    var top=new THREE.MeshStandardMaterial({map:holeTex,roughness:0.85}),side=mat(0xe2dccb);
+    var m=new THREE.Mesh(new THREE.BoxGeometry(16.5,0.85,z1-z0),[side,side,top,side,side,side]);m.position.set(cx,0.425,(z0+z1)/2);add(k,m);
+    var tr=new THREE.Mesh(new THREE.BoxGeometry(16,0.03,0.3),mat(0xc9c2ad));tr.position.set(cx,0.87,zc);add(k,tr);
+    function rails(sg){[[1.9,0x2f6fd6,-0.14],[2.2,0xd23b2e,0.14]].forEach(function(r){var s=new THREE.Mesh(new THREE.BoxGeometry(16,0.02,0.05),mat(r[1]));s.position.set(cx,0.865,zc+sg*(r[0]+r[2]));add(k,s);});}
+    if(lowerRails)rails(-1);if(upperRails)rails(1);
+  }
+  function stripMark(x,za,zb,color){var z0=Math.min(za,zb),z1=Math.max(za,zb);
+    var m=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.02,z1-z0+0.2),new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.45}));m.position.set(x,0.885,(z0+z1)/2);scene.add(m);return m;}
+  var J1=['3V3','3V3','RST','GPIO4','GPIO5','GPIO6','GPIO7','GPIO15','GPIO16','GPIO17','GPIO18','GPIO8','GPIO3','GPIO46','GPIO9','GPIO10','GPIO11','GPIO12','GPIO13','GPIO14','5V','GND'];
+  var J1HOLE={};
+  // ESP32 straddles two breadboards: J1 in the outer strip of board A's upper half, J3 in the outer strip of board B's lower half
+  function esp32(k,cx,cz){
+    bx(k,6.4,0.16,2.6,cx,2.0,cz,PCB);
+    bx(k,2.6,0.35,1.8,cx+1.4,2.25,cz,0x9aa3a8,{metalness:0.6,roughness:0.3});
+    bx(k,0.9,0.05,1.8,cx+2.9,2.1,cz,0x1d2a22);
+    bx(k,0.75,0.3,0.8,cx-3.0,2.22,cz-0.5,0xb9c0c4,{metalness:0.6});bx(k,0.75,0.3,0.8,cx-3.0,2.22,cz+0.5,0xb9c0c4,{metalness:0.6});
+    [-1.15,1.15].forEach(function(o){bx(k,22*PITCH,1.1,0.25,cx+0.1,1.4,cz+o,0x111111);});
+    var pins={};
+    J1.forEach(function(n,i){var x=cx+2.87-i*PITCH;var hole=V(x,TOP,SH[2]);hole.userData={j1:true};pins[n+'#'+i]=hole;if(!pins[n])pins[n]=hole;
+      cyl(k,0.035,0.4,x,2.2,cz-1.15,0xd4b04a,{metalness:0.8});});
+    bx(k,0.22,0.02,0.22,cx+2.87,2.09,cz-0.85,0xffffff);
+    label('ขา 1 · 3V3',V(cx+5.0,3.4,cz-3.6),{small:true,leader:V(cx+2.87,2.1,cz-1.2)});
+    label('USB · ขา 22 GND',V(cx-5.8,3.4,cz-3.6),{small:true,leader:V(cx-2.47,2.1,cz-1.2)});
+    return pins;
+  }
+  function tube(k,from,to,color,lift,tip,isGnd,group){
+    var a=from.clone(),b=to.clone(),h=lift||3;
+    [from,to].forEach(function(p){if(p.userData&&p.userData.j1)stripMark(p.x,SH[0],SH[4],isGnd?0x6b7570:color);});
+    var mid=a.clone().add(b).multiplyScalar(0.5);mid.y=Math.max(a.y,b.y)+h;
+    var curve=new THREE.CatmullRomCurve3([a,V(a.x,a.y+h*0.6,a.z),mid,V(b.x,b.y+h*0.6,b.z),b]);
+    var m=new THREE.Mesh(new THREE.TubeGeometry(curve,56,0.08,8,false),mat(isGnd?(isDark()?GND_DARK:GND_LIGHT):color,{roughness:0.45}));
+    if(isGnd)GNDMATS.push(m.material);
+    m.userData={wire:true,tip:tip,part:k,gnd:!!isGnd,group:group};scene.add(m);
+    WIRES.push({mesh:m,k:k,gnd:!!isGnd,group:group});
+    (Array.isArray(k)?k:[k]).forEach(function(kk){byKey[kk].wires.push(m);});
+    return m;
+  }
+  function resistor(k,a,b){
+    var mid=a.clone().add(b).multiplyScalar(0.5);mid.y=TOP+0.32;
+    var span=a.distanceTo(b),len=Math.min(0.7,span-0.12),dir=b.clone().sub(a).setY(0).normalize();
+    var body=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,len,16),mat(0xd9c49a));body.position.copy(mid);
+    body.quaternion.setFromUnitVectors(V(0,1,0),dir);add(k,body);
+    [0xf0d000,0x7a3fb0].forEach(function(c,i){var band=new THREE.Mesh(new THREE.CylinderGeometry(0.135,0.135,0.05,16),mat(c));band.position.copy(mid).add(dir.clone().multiplyScalar(len*(i?0.05:-0.25)));band.quaternion.copy(body.quaternion);add(k,band);});
+    var e1=mid.clone().add(dir.clone().multiplyScalar(-len/2)),e2=mid.clone().add(dir.clone().multiplyScalar(len/2));
+    lead(k,[e1,V(a.x,TOP+0.3,a.z),a],0xc0c6ca,0.03);lead(k,[e2,V(b.x,TOP+0.3,b.z),b],0xc0c6ca,0.03);
+  }
+  function rail(zc,side,sign,x){return V(x,TOP,zc+sign*(side==='+'?2.2:1.9));}
+
+  // ======================= NODE (left) =======================
+  var NX=-20,ZA=0,ZB=5.13;   // board A trench z=0, board B trench z=5.13
+  part('nbb','บอร์ดทดลอง (โหนด)','2 อันวางห่างกันเล็กน้อยให้ ESP32 คร่อม · รางล่างบอร์ด A: + = 3V3, − = GND · รางบนบอร์ด B: + = 5V, − = GND',0xe2dccb,'node');
+  breadboard('nbb',NX,-2.75,2.75,ZA,true,true);breadboard('nbb',NX,ZB-1.65,ZB+2.75,ZB,false,true);
+  var A3=function(x){return rail(ZA,'+',-1,x);},AG=function(x){return rail(ZA,'-',-1,x);},B5=function(x){return rail(ZB,'+',1,x);},BG=function(x){return rail(ZB,'-',1,x);};
+  part('nesp','ESP32-S3 โหนด','DevKitC-1 N16R8 · ขา 1 (3V3) ฝั่งโมดูล · ขา 21–22 (5V, GND) ฝั่ง USB',PCB,'node');
+  var ECX=NX-3,ECZ=SH[4]+1.15;
+  var NP=esp32('nesp',ECX,ECZ);
+  label('ESP32-S3 โหนด',V(ECX-1,6.2,ECZ+6.2),{leader:V(ECX-1,2.4,ECZ+0.9)});
+  label('3V3',V(NX+8.9,1.6,-2.3),{small:true});label('5V',V(NX+8.9,1.6,ZB+2.3),{small:true});
+
+  part('mic','ไมค์ INMP441','อยู่ในตัวเครื่อง ต่อด้วยสายจัมเปอร์ · SCK←GPIO4 · WS←GPIO5 · SD→GPIO6 · L/R→GND · VDD←3V3',C.mic,'node');
+  var MX=NX-7,MZ=-11;
+  bx('mic',1.6,0.12,1.4,MX,1.6,MZ,0x1a1a1a);bx('mic',0.5,0.2,0.4,MX,1.75,MZ-0.2,0xb8bec2,{metalness:0.6});
+  var MIC={};
+  ['sck','ws','lr','sd','vdd','gnd'].forEach(function(n,i){var x=MX-0.625+i*0.25;
+    cyl('mic',0.035,0.75,x,1.2,MZ+0.6,0xd4b04a,{metalness:0.7});bx('mic',0.18,0.45,0.18,x,0.85,MZ+0.6,0x111111);MIC[n]=V(x,0.6,MZ+0.6);});
+  label('INMP441',V(MX,3.4,MZ-1.4));
+
+  part('ds','DS18B20 + บอร์ดเขียว','DAT↔GPIO7 · +←3V3 · −→GND · pull-up 4.7kΩ อยู่บนบอร์ด · โพรบแปะที่แผ่นความร้อน',C.ds,'node');
+  var DX=NX-11,DZ=11;
+  bx('ds',2.4,0.16,1.8,DX,0.08,DZ,0x1f7a3c);bx('ds',1.6,0.9,0.9,DX,0.6,DZ+0.2,0x2e9a4a);
+  [-0.7,0,0.7].forEach(function(o){cyl('ds',0.04,0.5,DX+o,0.4,DZ-0.6,0xd4b04a,{metalness:0.7});});
+  var DS={gnd:V(DX-0.7,0.65,DZ-0.6),vcc:V(DX,0.65,DZ-0.6),dat:V(DX+0.7,0.65,DZ-0.6)};
+  label('DS18B20',V(DX,2.6,DZ+1.6));
+
+  part('heat','ฟิล์มทำความร้อน 12V 4.5W','แปะบนแผ่นเทปฟอยล์ 5×5 ซม. · สาย A ← 12V · สาย B → IRLZ44N Drain',C.heat,'node');
+  var HX=NX+16,HZ=11;
+  bx('heat',5,0.06,5,HX,0.05,HZ,0xc9ced2,{metalness:0.7,roughness:0.35});bx('heat',3.9,0.04,1.2,HX,0.1,HZ,0xd98a1c);
+  var HEAT={a:V(HX-2.4,0.12,HZ-0.3),b:V(HX-2.4,0.12,HZ+0.3)};
+  label('ฟิล์มความร้อน',V(HX,2.2,HZ+2.0));
+  lead('ds',[V(DX,0.9,DZ+0.7),V(DX+4,0.25,DZ+3),V(HX-4,0.25,DZ+3),V(HX+0.6,0.2,HZ+1.4)],0x161616,0.14);
+  var probe=cyl('ds',0.28,2.2,HX+1.4,0.32,HZ+1.4,0xb8bec2,{metalness:0.8});probe.rotation.z=Math.PI/2;
+
+  part('fan','พัดลม Arctic P12 Pro 120 mm','ขา 4 PWM←GPIO15 · ขา 3 TACH→GPIO16 · ขา 2 ←12V · ขา 1 GND',C.fan,'node');
+  var FX=NX+17,FZ=-9;
+  bx('fan',12,2.5,12,FX,1.25,FZ,0x1b1d20);cyl('fan',5.6,2.6,FX,1.3,FZ,0x30343a);cyl('fan',1.9,2.7,FX,1.32,FZ,0x111111);
+  label('พัดลม 120 mm',V(FX,4.6,FZ));
+  var FCX=NX+9.4,FCZ=1.4;
+  bx('fan',1.3,0.5,0.45,FCX,0.25,FCZ,0xf2f2f2);
+  lead('fan',[V(FX-6,1.0,FZ+5.5),V(FCX+1.2,0.3,FCZ-1.5),V(FCX,0.25,FCZ-0.3)],0x111111,0.15);
+  var FAN={gnd:V(FCX+0.45,0.55,FCZ),v12:V(FCX+0.15,0.55,FCZ),tach:V(FCX-0.15,0.55,FCZ),pwm:V(FCX-0.45,0.55,FCZ)};
+
+  part('servo','เซอร์โว MG996R','ส้ม←GPIO17 · แดง←ราง 5V · น้ำตาล→ราง GND',C.servo,'node');
+  var SX=NX+2,SZ=-12;
+  bx('servo',4,3.8,2,SX,1.9,SZ,0x23262a);bx('servo',5.4,0.25,2,SX,2.9,SZ,0x23262a);cyl('servo',0.35,0.6,SX+1,4.1,SZ,0xf5f5f5);
+  bx('servo',0.8,0.25,0.3,NX-1,0.15,-6.5,0x101010);
+  lead('servo',[V(SX-2,1.0,SZ+0.8),V(NX-0.6,0.3,-7.6),V(NX-1,0.15,-6.7)],0x6b3a1a,0.09);
+  var SRV={sig:V(NX-1.3,0.3,-6.4),v5:V(NX-1,0.3,-6.4),gnd:V(NX-0.7,0.3,-6.4)};
+  label('MG996R',V(SX,5.6,SZ-0.8));
+
+  part('mos','IRLZ44N (คุมฮีตเตอร์)','ด้านหน้าหันมาทางกล้อง ขาซ้าย→ขวา: Gate · Drain · Source · Gate←GPIO18 · Drain←ฟิล์ม · Source→ราง GND',C.heat,'node');
+  var QX=NX+4,QZ=ZB+SH[0];
+  bx('mos',1.0,1.0,0.45,QX,1.95,QZ,0x151515);bx('mos',1.0,1.1,0.12,QX,2.6,QZ-0.28,0xc0c6ca,{metalness:0.8});
+  [-PITCH,0,PITCH].forEach(function(o){cyl('mos',0.035,1.0,QX+o,1.35,QZ,0xc0c6ca,{metalness:0.8});});
+  var MOS={g:V(QX-PITCH,TOP,ZB+SH[2]),d:V(QX,TOP,ZB+SH[2]),s:V(QX+PITCH,TOP,ZB+SH[2])};
+  [[QX-PITCH,C.heat],[QX,C.heat],[QX+PITCH,0x6b7570]].forEach(function(s){stripMark(s[0],ZB+SH[0],ZB+SH[4],s[1]);});
+  label('IRLZ44N',V(QX+3.0,4.8,QZ-0.6),{leader:V(QX+0.5,2.6,QZ)});
+  label('G  D  S',V(QX,0.95,ZB+2.75),{small:true});
+
+  part('res','ตัวต้านทาน 4.7kΩ × 2','ตัวที่ 1: แถว Gate → ราง GND (pull-down) · ตัวที่ 2: แถว TACH → ราง 3V3 (pull-up)',0xd9c49a,'node');
+  resistor('res',V(QX-PITCH,TOP,ZB+SH[4]),BG(QX-0.9));
+  var TX=NX+6;stripMark(TX,ZA-SH[0],ZA-SH[4],C.fan);
+  resistor('res',V(TX,TOP,ZA-SH[4]),A3(TX+0.55));
+
+  part('lm','LM2596 (12V → 5V)','IN+ ← 12V · IN− ← GND อะแดปเตอร์ · OUT+ → ราง 5V · OUT− → ราง GND · ตั้ง 5.0V ก่อนต่อ',C.v5,'node');
+  var LX=NX-14,LZ=-1;
+  [[-1.9,-0.8],[1.9,-0.8],[-1.9,0.8],[1.9,0.8]].forEach(function(o){cyl('lm',0.12,0.4,LX+o[0],0.2,LZ+o[1],0xc9a227,{metalness:0.7});});
+  bx('lm',4.3,0.16,2.1,LX,0.48,LZ,0x1d4fa0);bx('lm',1.6,0.6,0.9,LX-0.8,0.86,LZ,0x111111);bx('lm',1.0,0.12,0.55,LX+0.8,0.62,LZ,0x2a2a2a);
+  var LM={inP:V(LX-1.9,0.6,LZ-0.45),inN:V(LX-1.9,0.6,LZ+0.45),outP:V(LX+1.9,0.6,LZ-0.45),outN:V(LX+1.9,0.6,LZ+0.45)};
+  label('LM2596',V(LX,2.6,LZ-2.0));
+
+  part('cap','ตัวเก็บประจุ 10000µF 35V','เสียบคร่อมราง 5V กับ GND ของบอร์ด B · ขาลบ (ฝั่งแถบขาว) ลงราง GND',0x6b4a1e,'node');
+  var KX=NX+1,KZ=ZB+2.05;
+  cyl('cap',0.9,3.4,KX,TOP+0.5+1.7,KZ,0x2a2a2a);cyl('cap',0.92,0.08,KX,TOP+0.5+3.42,KZ,0x9aa0a6,{metalness:0.7});
+  bx('cap',0.5,3.3,0.06,KX,TOP+0.5+1.7,KZ-0.88,0xf2f2f2);
+  cyl('cap',0.03,0.5,KX,TOP+0.25,ZB+2.2,0xc0c6ca,{metalness:0.7});cyl('cap',0.03,0.5,KX,TOP+0.25,ZB+1.9,0xc0c6ca,{metalness:0.7});
+  label('10000µF',V(KX-2.0,6.6,KZ+1.8),{leader:V(KX,4.9,KZ)});
+
+  part('pwr','อะแดปเตอร์ 12V 2A + แจ็ค DC','ไฟเข้าระบบโหนด · + แยกไป LM2596 พัดลม ฟิล์มความร้อน',C.v12,'node');
+  bx('pwr',4,3,2.6,NX-27,1.5,5,0x2a2a2a);bx('pwr',1.2,0.8,0.8,NX-21,0.4,4,0x2a2a2a);
+  lead('pwr',[V(NX-25,1,5),V(NX-23,0.2,4.6),V(NX-21.6,0.4,4)],0x111111,0.18);
+  var JACK={p:V(NX-20.4,0.7,3.75),n:V(NX-20.4,0.7,4.25)};
+  label('12V 2A',V(NX-27,4.2,5));
+
+  // ---- node wires
+  function t(k,a,b,c,l,tip,g){return tube(k,a,b,c,l,tip,g,'node');}
+  // board power: ESP pins → rails once, then devices take power from the rails
+  t(['nesp','nbb'],NP['3V3'],A3(ECX+2.87),C.v33,2.2,'ESP32 ขา 1 (3V3) → ราง + ล่างบอร์ด A (ราง 3V3)');
+  t(['nesp','nbb'],NP['GND'],AG(ECX-2.464),C.gnd,1.8,'ESP32 ขา 22 (GND) → ราง − ล่างบอร์ด A',true);
+  t(['nesp','lm'],NP['5V'],B5(ECX-2.21),C.v5,3.6,'ESP32 ขา 21 (5V) ← ราง + บนบอร์ด B (ราง 5V)');
+  t('nbb',AG(NX-7.6),BG(NX-7.6),C.gnd,4.2,'สายเชื่อมราง GND บอร์ด A ↔ บอร์ด B',true);
+  t(['lm','nbb'],LM.outP,B5(NX-7.9),C.v5,2.4,'LM2596 OUT+ → ราง 5V');
+  t(['lm','nbb'],LM.outN,BG(NX-7.3),C.gnd,2.6,'LM2596 OUT− → ราง GND',true);
+  t(['pwr','lm'],JACK.p,LM.inP,C.v12,2,'12V → LM2596 IN+');
+  t(['pwr','lm'],JACK.n,LM.inN,C.gnd,1.6,'GND อะแดปเตอร์ → LM2596 IN−',true);
+  t(['pwr','nbb'],JACK.n,BG(NX-7.0),C.gnd,2.2,'GND อะแดปเตอร์ → ราง GND',true);
+  t(['pwr','fan'],JACK.p,FAN.v12,C.v12,6,'12V → พัดลม ขา 2');
+  t(['pwr','heat'],JACK.p,HEAT.a,C.v12,7,'12V → ฟิล์มทำความร้อน สาย A');
+  // signals
+  t('mic',NP['GPIO4'],MIC.sck,C.mic,4,'GPIO4 → INMP441 SCK');
+  t('mic',NP['GPIO5'],MIC.ws,0x0b6f63,4.4,'GPIO5 → INMP441 WS');
+  t('mic',NP['GPIO6'],MIC.sd,0x45cbb8,4.8,'GPIO6 ← INMP441 SD');
+  t('mic',A3(NX-6.4),MIC.vdd,C.v33,2.6,'ราง 3V3 → INMP441 VDD');
+  t('mic',AG(NX-6.0),MIC.gnd,C.gnd,2.4,'ราง GND → INMP441 GND',true);
+  t('mic',MIC.lr,MIC.gnd,C.gnd,0.6,'INMP441 L/R → GND (เลือกช่องซ้าย)',true);
+  t('ds',NP['GPIO7'],DS.dat,C.ds,4,'GPIO7 ↔ DS18B20 DAT');
+  t('ds',A3(NX-7.2),DS.vcc,C.v33,4.4,'ราง 3V3 → DS18B20 +');
+  t('ds',AG(NX-6.8),DS.gnd,C.gnd,4.2,'ราง GND → DS18B20 −',true);
+  t('fan',NP['GPIO15'],FAN.pwm,C.fan,3.6,'GPIO15 → พัดลม ขา 4 PWM');
+  t(['fan','res'],NP['GPIO16'],V(TX,TOP,ZA-SH[1]),0x7aa5f5,2.4,'GPIO16 → แถว TACH (แถวเดียวกับตัวต้านทาน pull-up)');
+  t(['fan','res'],V(TX,TOP,ZA-SH[2]),FAN.tach,0x7aa5f5,2.0,'พัดลม ขา 3 TACH → แถว TACH');
+  t('fan',AG(NX+7.6),FAN.gnd,C.gnd,1.8,'ราง GND → พัดลม ขา 1',true);
+  t('servo',NP['GPIO17'],SRV.sig,C.servo,3.5,'GPIO17 → เซอร์โว สายส้ม');
+  t('servo',B5(NX-0.4),SRV.v5,C.v5,5.5,'ราง 5V → เซอร์โว สายแดง');
+  t('servo',BG(NX+0.2),SRV.gnd,C.gnd,5.2,'ราง GND → เซอร์โว สายน้ำตาล',true);
+  t('mos',NP['GPIO18'],MOS.g,C.heat,3,'GPIO18 → แถว Gate ของ IRLZ44N');
+  t(['heat','mos'],HEAT.b,MOS.d,C.heat,3,'ฟิล์มทำความร้อน สาย B → แถว Drain ของ IRLZ44N');
+  t('mos',V(QX+PITCH,TOP,ZB+SH[4]),BG(QX+0.8),C.gnd,0.6,'แถว Source ของ IRLZ44N → ราง GND',true);
+
+  // ======================= GATEWAY (right) =======================
+  var GX=26;
+  part('gbb','บอร์ดทดลอง (เกตเวย์)','2 อันวางห่างกันเล็กน้อยให้ ESP32 คร่อม · รางล่างบอร์ด A: + = 5V, − = GND · รางบนบอร์ด B: + = 3V3, − = GND',0xe2dccb,'gw');
+  breadboard('gbb',GX,-2.75,2.75,ZA,true,true);breadboard('gbb',GX,ZB-1.65,ZB+2.75,ZB,false,true);
+  var gA5=function(x){return rail(ZA,'+',-1,x);},gAG=function(x){return rail(ZA,'-',-1,x);},gB3=function(x){return rail(ZB,'+',1,x);},gBG=function(x){return rail(ZB,'-',1,x);};
+  part('gesp','ESP32-S3 เกตเวย์','DevKitC-1 N16R8 · รับ ESP-NOW ส่งขึ้น MQTT/TLS · ไฟเข้าทาง USB',PCB,'gw');
+  var GCX=GX-3;
+  var GP=esp32('gesp',GCX,ECZ);
+  label('ESP32-S3 เกตเวย์',V(GCX-2,6.2,ECZ+6.2),{leader:V(GCX-1,2.4,ECZ+0.9)});
+  label('5V',V(GX+8.9,1.6,-2.3),{small:true});label('3V3',V(GX+8.9,1.6,ZB+2.3),{small:true});
+
+  function i2cModule(k,cx,n,w,col,chip){
+    var z=ZB+SH[4],pins={};
+    bx(k,w,0.16,1.9,cx,1.75,z+0.8,col);chip&&chip();
+    n.forEach(function(nm,i){var x=cx-(n.length-1)*PITCH+i*2*PITCH;cyl(k,0.035,0.9,x,1.3,z,0xd4b04a,{metalness:0.7});pins[nm]=V(x,TOP,ZB+SH[1]);stripMark(x,ZB+SH[0],ZB+SH[4],0x2aa7c9);});
+    return pins;
+  }
+  part('scd','SCD40 (CO₂ อุณหภูมิ ความชื้น)','SDA↔GPIO15 · SCL←GPIO16 · VCC←ราง 3V3 · I2C 0x62',C.i2c,'gw');
+  var CX2=GX+2.2;var SCD=i2cModule('scd',CX2,['vcc','gnd','scl','sda'],2.3,0x6a3fb0,function(){bx('scd',1.0,0.7,1.0,CX2,2.2,ZB+SH[4]+1.0,0xd8d8d8);});
+  label('SCD40',V(CX2-0.6,3.2,ZB+7.6),{leader:V(CX2,1.9,ZB+2.4)});
+  part('bh','BH1750 (แสง)','SDA↔GPIO15 · SCL←GPIO16 · VCC←ราง 3V3 · ADDR→GND (0x23)',C.i2c,'gw');
+  var BX2=GX+5.9;var BH=i2cModule('bh',BX2,['vcc','gnd','scl','sda','addr'],2.8,0x1e57b8,function(){cyl('bh',0.25,0.2,BX2,1.9,ZB+SH[4]+1.0,0x111111);});
+  label('BH1750',V(BX2+1.4,3.2,ZB+7.6),{leader:V(BX2,1.9,ZB+2.4)});
+
+  part('ld','เรดาร์ LD2410C','เสียบบอร์ด A · TX→GPIO18 · RX←GPIO17 · OUT→GPIO8 · VCC←ราง 5V · 256000 baud',C.ld,'gw');
+  var LDX=GX+4,LDZ=ZA-SH[4],LD={};
+  bx('ld',2.6,1.8,0.16,LDX,TOP+0.9+0.6,LDZ-0.1,0x1d3f6e);bx('ld',1.2,0.6,0.08,LDX,TOP+1.6,LDZ-0.2,0xb7a24a);
+  ['vcc','gnd','tx','rx','out'].forEach(function(n,i){var x=LDX-4*PITCH+i*2*PITCH;cyl('ld',0.035,0.7,x,TOP+0.3,LDZ,0xd4b04a,{metalness:0.7});LD[n]=V(x,TOP,ZA-SH[1]);stripMark(x,ZA-SH[0],ZA-SH[4],C.ld);});
+  label('LD2410C',V(LDX,5.0,LDZ-3.4),{leader:V(LDX,3.3,LDZ-0.1)});
+
+  part('usb','หัวชาร์จ USB 5V','จ่ายไฟเกตเวย์ผ่านพอร์ต USB-C (ฝั่งขา 21–22)',C.v5,'gw');
+  bx('usb',3,3,3,GX-15,1.5,-6,0xf1f1f1);
+  lead('usb',[V(GX-13.5,1,-6),V(GX-9,0.3,-1),V(GCX-4,1.8,ECZ),V(GCX-3.4,2.2,ECZ)],0x2a2a2a,0.16);
+  label('USB 5V',V(GX-15,4.2,-6));
+
+  function g(k,a,b,c,l,tip,gg){return tube(k,a,b,c,l,tip,gg,'gw');}
+  g(['gesp','gbb'],GP['3V3'],gB3(GCX+2.87),C.v33,3.6,'ESP32 ขา 1 (3V3) → ราง + บนบอร์ด B (ราง 3V3)');
+  g(['gesp','gbb'],GP['5V'],gA5(GCX-2.21),C.v5,1.9,'ESP32 ขา 21 (5V) → ราง + ล่างบอร์ด A (ราง 5V)');
+  g(['gesp','gbb'],GP['GND'],gAG(GCX-2.464),C.gnd,1.7,'ESP32 ขา 22 (GND) → ราง − ล่างบอร์ด A',true);
+  g('gbb',gAG(GX-7.6),gBG(GX-7.6),C.gnd,4.2,'สายเชื่อมราง GND บอร์ด A ↔ บอร์ด B',true);
+  g(['scd','bh'],GP['GPIO15'],SCD.sda,C.i2c,3.4,'GPIO15 ↔ SCD40 SDA');
+  g(['scd','bh'],GP['GPIO16'],SCD.scl,0x0b6f96,3.8,'GPIO16 → SCD40 SCL');
+  g(['bh','scd'],V(SCD.sda.x,TOP,ZB+SH[0]),V(BH.sda.x,TOP,ZB+SH[0]),C.i2c,1.0,'SDA ต่อพ่วง SCD40 → BH1750');
+  g(['bh','scd'],V(SCD.scl.x,TOP,ZB+SH[2]),V(BH.scl.x,TOP,ZB+SH[2]),0x0b6f96,1.3,'SCL ต่อพ่วง SCD40 → BH1750');
+  g('scd',V(SCD.vcc.x,TOP,ZB+SH[0]),gB3(CX2-1.7),C.v33,2.4,'ราง 3V3 → SCD40 VCC');
+  g('scd',V(SCD.gnd.x,TOP,ZB+SH[0]),gBG(CX2-1.4),C.gnd,2.1,'ราง GND → SCD40 GND',true);
+  g('bh',V(BH.vcc.x,TOP,ZB+SH[0]),gB3(BX2+1.9),C.v33,2.6,'ราง 3V3 → BH1750 VCC');
+  g('bh',V(BH.gnd.x,TOP,ZB+SH[0]),gBG(BX2+1.7),C.gnd,2.3,'ราง GND → BH1750 GND',true);
+  g('bh',V(BH.addr.x,TOP,ZB+SH[0]),gBG(BX2+2.1),C.gnd,1.8,'BH1750 ADDR → ราง GND (address 0x23)',true);
+  g('ld',GP['GPIO17'],LD.rx,C.ld,2.6,'GPIO17 (UART1 TX) → LD2410C RX');
+  g('ld',GP['GPIO18'],LD.tx,C.ld,3.0,'GPIO18 (UART1 RX) ← LD2410C TX');
+  g('ld',GP['GPIO8'],LD.out,C.ld,3.4,'GPIO8 ← LD2410C OUT');
+  g('ld',V(LD.vcc.x,TOP,ZA-SH[0]),gA5(LDX-2.2),C.v5,2.6,'ราง 5V → LD2410C VCC');
+  g('ld',V(LD.gnd.x,TOP,ZA-SH[0]),gAG(LDX-1.8),C.gnd,2.3,'ราง GND → LD2410C GND',true);
+
+  // ESP-NOW link arc
+  var LINK=[];
+  (function(){var c=new THREE.CatmullRomCurve3([V(ECX,2.4,ECZ),V(0,15,1),V(GCX,2.4,ECZ)]);
+    var m=new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(60)),new THREE.LineDashedMaterial({color:0x1f9a86,dashSize:0.8,gapSize:0.6}));
+    m.computeLineDistances();scene.add(m);var L=label('ESP-NOW (ไร้สาย)',V(-2,19.5,-1));L.link=true;LINK.push(m);})();
+  // ===== theme-dependent colours
+  function applyTheme(){var d=isDark();GNDMATS.forEach(function(m){m.color.setHex(d?GND_DARK:GND_LIGHT);});}
+  if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+  // ===== views (distance scales with aspect so both boards stay in frame on narrow screens)
+  var views={all:{t:V(-6.5,1,2),off:V(0,58,76)},node:{t:V(NX-6,1,-0.5),off:V(0,38,40)},gw:{t:V(GX+1,1,2),off:V(0,26,26)}};
+  var goal=null,current='all';
+  function fit(){var a=camera.aspect||1.4;return Math.max(1,Math.pow(1.45/a,0.8));}
+  function viewGoal(v){return {t:v.t.clone(),p:v.t.clone().add(v.off.clone().multiplyScalar(fit()))};}
+  function pressView(k){['vAll','vNode','vGw'].forEach(function(id){document.getElementById(id).setAttribute('aria-pressed',String({vAll:'all',vNode:'node',vGw:'gw'}[id]===k));});}
+  function setView(k){current=k;goal=viewGoal(views[k]);pressView(k);}
+  document.getElementById('vAll').onclick=function(){setView('all');};
+  document.getElementById('vNode').onclick=function(){setView('node');};
+  document.getElementById('vGw').onclick=function(){setView('gw');};
+  var bGnd=document.getElementById('bGnd'),bLbl=document.getElementById('bLbl'),bRot=document.getElementById('bRot');
+  bGnd.onclick=function(){var on=bGnd.getAttribute('aria-pressed')!=='true';bGnd.setAttribute('aria-pressed',String(on));WIRES.forEach(function(w){if(w.gnd)w.mesh.visible=on;});};
+  bLbl.onclick=function(){var on=bLbl.getAttribute('aria-pressed')!=='true';bLbl.setAttribute('aria-pressed',String(on));LABELS.forEach(function(L){L.sprite.visible=on;if(L.line)L.line.visible=on;});};
+  bRot.onclick=function(){controls.autoRotate=!controls.autoRotate;bRot.setAttribute('aria-pressed',String(controls.autoRotate));};
+  var userMoved=false;
+  var dragging=false;
+  controls.addEventListener('start',function(){dragging=true;});
+  controls.addEventListener('end',function(){dragging=false;});
+  controls.addEventListener('change',function(){if(!dragging)return;goal=null;userMoved=true;current=null;pressView(null);if(controls.autoRotate){controls.autoRotate=false;bRot.setAttribute('aria-pressed','false');}});
+
+  // ===== parts list (click = highlight + fly to the part)
+  var list=document.getElementById('parts'),active=null,hover=null,hoverWire=null;
+  function flyTo(p){var b=new THREE.Box3();p.meshes.forEach(function(m){b.expandByObject(m);});var c=b.getCenter(V(0,0,0));
+    var s=b.getSize(V(0,0,0)).length();var d=Math.max(14,s*2.2)*fit();goal={t:c,p:c.clone().add(V(0,0.62,0.78).normalize().multiplyScalar(d))};current=null;pressView(null);}
+  [['node','โหนดดักยุง'],['gw','เกตเวย์']].forEach(function(sec){
+    var h=document.createElement('h2');h.textContent=sec[1];list.appendChild(h);
+    PARTS.filter(function(p){return p.group===sec[0];}).forEach(function(p){
+      var el=document.createElement('button');el.className='part';el.setAttribute('aria-pressed','false');
+      el.innerHTML='<i class="dot"></i><div><b></b><span></span></div>';
+      el.querySelector('.dot').style.background='#'+p.c.toString(16).padStart(6,'0');
+      el.querySelector('b').textContent=p.name;el.querySelector('span').textContent=p.desc;
+      el.onclick=function(){active=(active===p.k)?null:p.k;if(active)flyTo(p);refresh();};p.el=el;list.appendChild(el);
+    });
+  });
+  function lit(m,on){if(!m.material)return;var ms=Array.isArray(m.material)?m.material:[m.material];ms.forEach(function(x){if(!x.emissive)return;if(on)x.emissive.copy(x.color);else x.emissive.setHex(0);x.emissiveIntensity=on?0.55:0;});}
+  function refresh(){
+    var key=hover||active;
+    PARTS.forEach(function(p){p.el.setAttribute('aria-pressed',String(active===p.k));p.meshes.forEach(function(m){lit(m,key===p.k);});});
+    WIRES.forEach(function(w){var ks=Array.isArray(w.k)?w.k:[w.k];var on=key&&ks.indexOf(key)>=0;var hw=hoverWire===w.mesh;
+      lit(w.mesh,on||hw);var dim=(key||hoverWire)&&!on&&!hw;w.mesh.material.transparent=!!dim;w.mesh.material.opacity=dim?0.15:1;});
+  }
+
+  // ===== hover / touch tooltip
+  var pick=[];PARTS.forEach(function(p){p.meshes.forEach(function(m){pick.push(m);});});WIRES.forEach(function(w){pick.push(w.mesh);});
+  var ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),hideT=0;
+  var tip=document.createElement('div');tip.className='tip';tip.hidden=true;tip.innerHTML='<b></b><span></span>';box.appendChild(tip);
+  var tipB=tip.querySelector('b'),tipS=tip.querySelector('span');
+  function doPick(ev){
+    var r=renderer.domElement.getBoundingClientRect();ptr.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
+    ray.setFromCamera(ptr,camera);var hits=ray.intersectObjects(pick.filter(function(m){return m.visible;}),false);
+    var hit=null,i;for(i=0;i<hits.length;i++){if(hits[i].object.userData.wire){hit=hits[i].object;break;}}
+    if(!hit){for(i=0;i<hits.length;i++){var k=hits[i].object.userData.part;if(k!=='nbb'&&k!=='gbb'){hit=hits[i].object;break;}}if(!hit&&hits.length)hit=hits[0].object;}
+    return {o:hit,x:ev.clientX-r.left,y:ev.clientY-r.top,w:r.width,h:r.height};
+  }
+  function clearTip(){if(hover!==null||hoverWire!==null){hover=null;hoverWire=null;refresh();}tip.hidden=true;renderer.domElement.style.cursor='';}
+  function showTip(res){
+    if(!res.o){clearTip();return;}var o=res.o;
+    if(o.userData.wire){if(hoverWire!==o){hoverWire=o;hover=null;refresh();}var ks=Array.isArray(o.userData.part)?o.userData.part:[o.userData.part];
+      tipB.textContent=o.userData.tip;tipS.textContent=(o.userData.gnd?'สาย GND · ':'')+ks.map(function(k){return byKey[k].name;}).join(' · ');}
+    else{var p=byKey[o.userData.part];if(hover!==p.k||hoverWire){hover=p.k;hoverWire=null;refresh();}tipB.textContent=p.name;tipS.textContent=p.desc;}
+    tip.hidden=false;renderer.domElement.style.cursor='pointer';
+    var tw=tip.offsetWidth,th=tip.offsetHeight,x=res.x+14,y=res.y+14;
+    if(x+tw>res.w-6)x=Math.max(6,res.x-tw-14);if(y+th>res.h-6)y=Math.max(6,res.y-th-14);
+    tip.style.transform='translate('+x+'px,'+y+'px)';
+  }
+  renderer.domElement.addEventListener('pointermove',function(ev){if(ev.buttons){clearTip();return;}showTip(doPick(ev));});
+  renderer.domElement.addEventListener('pointerdown',function(ev){if(ev.pointerType==='touch'){clearTimeout(hideT);showTip(doPick(ev));}});
+  renderer.domElement.addEventListener('pointerup',function(ev){if(ev.pointerType==='touch'){clearTimeout(hideT);hideT=setTimeout(clearTip,3500);}});
+  renderer.domElement.addEventListener('pointerleave',function(ev){if(ev.pointerType!=='touch')clearTip();});
+
+  function resize(){var w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    if(!userMoved&&current){var vg=viewGoal(views[current]);if(goal){goal=vg;}else{camera.position.copy(vg.p);controls.target.copy(vg.t);}}}
+  window.addEventListener('resize',resize);
+  resize();if((camera.aspect||1.4)<0.9)current='node';pressView(current);var start=viewGoal(views[current]);camera.position.copy(start.p);controls.target.copy(start.t);
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(box);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){LABELS.forEach(drawLabel);});
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){controls.enableDamping=false;}
+  function tick(){requestAnimationFrame(tick);
+    if(goal){camera.position.lerp(goal.p,0.09);controls.target.lerp(goal.t,0.09);if(camera.position.distanceTo(goal.p)<0.15&&controls.target.distanceTo(goal.t)<0.15)goal=null;}
+    controls.update();
+    var lblOn=bLbl.getAttribute('aria-pressed')==='true',far=camera.position.distanceTo(controls.target);
+    LABELS.forEach(function(L){var d=camera.position.distanceTo(L.sprite.position);var s=Math.max(L.scale,d*(L.small?0.022:0.03));
+      if(L.sprite.userData.s!==s){L.sprite.userData.s=s;L.sprite.scale.set(L.cv.width/L.cv.height*s,s,1);}
+      var vis=lblOn&&(!L.small||d<60)&&(!L.link||far>70);L.sprite.visible=vis;if(L.line)L.line.visible=vis;});
+    LINK.forEach(function(m){m.visible=far>70;});
+    renderer.render(scene,camera);}
+  refresh();tick();
+})();
+</script>
+
+</body></html>
