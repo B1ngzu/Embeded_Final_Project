@@ -1,0 +1,10 @@
+# secrets (Wi-Fi, cloud credentials) — never commit
+secrets.h
+.env
+# local tools and builds
+tools/bin/
+build/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

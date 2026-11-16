@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MozTrap Dashboard</title>
+<style>
+  :root{--bg:#f3f5f4;--panel:#fff;--fg:#1b2420;--muted:#5d6b65;--line:#d3dbd7;--ok:#1f9a5a;--bad:#c2412d;--accent:#1f7a6a}
+  @media (prefers-color-scheme:dark){:root{--bg:#111614;--panel:#1a211e;--fg:#e4ebe7;--muted:#9aa9a2;--line:#2e3833;--accent:#4cc3ad}}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding:20px max(16px,4vw)}
+  h1{font-size:22px;margin:0 0 12px} .row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:150px;flex:1}
+  .card small{color:var(--muted);display:block} .card b{font-size:24px;font-variant-numeric:tabular-nums}
+  form{display:flex;flex-wrap:wrap;gap:8px;align-items:end} label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
+  button{font:inherit;padding:7px 14px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;background:var(--line)}
+  .pill.on{background:var(--ok);color:#fff} .pill.off{background:var(--bad);color:#fff}
+  #log{max-height:220px;overflow:auto;font:12.5px ui-monospace,monospace;color:var(--muted);white-space:pre-wrap}
+  canvas{max-width:100%}
+</style>
+</head>
+<body>
+<h1>MozTrap Dashboard</h1>
+<div class="card" style="margin-bottom:12px">
+  <form id="f">
+    <label>MQTT host<input id="host" size="32" placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com" required></label>
+    <label>WSS port<input id="port" size="5" value="8084"></label>
+    <label>User<input id="user" size="12" required></label>
+    <label>Password<input id="pass" type="password" size="12" required></label>
+    <button>เชื่อมต่อ</button> <span id="conn" class="pill">ยังไม่เชื่อมต่อ</span>
+  </form>
+</div>
+<div class="row">
+  <div class="card"><small>เกตเวย์</small><span id="gw" class="pill">?</span></div>
+  <div class="card"><small>โหนด trap-01 ล่าสุด</small><b id="last">–</b></div>
+  <div class="card"><small>อุณหภูมิโหนด (°C)</small><b id="temp">–</b></div>
+  <div class="card"><small>เสียงที่ไมค์ (dBFS)</small><b id="snd">–</b></div>
+  <div class="card"><small>ยุงที่ตรวจพบ (ตั้งแต่เปิดหน้า)</small><b id="det">0</b></div>
+  <div class="card"><small>แพ็กเก็ตหาย (จาก seq)</small><b id="loss">–</b></div>
+</div>
+<div class="row">
+  <div class="card"><small>CO₂ (ppm)</small><b id="co2">–</b></div>
+  <div class="card"><small>อุณหภูมิห้อง (°C)</small><b id="rt">–</b></div>
+  <div class="card"><small>ความชื้น (%)</small><b id="rh">–</b></div>
+  <div class="card"><small>แสง (lux)</small><b id="lux">–</b></div>
+  <div class="card"><small>มีคนในห้อง</small><b id="pres">–</b></div>
+</div>
+<div class="card" style="margin-bottom:12px"><small>อุณหภูมิโหนด 5 นาทีล่าสุด</small><canvas id="chart" height="90"></canvas></div>
+<div class="card"><small>ข้อความล่าสุด</small><div id="log"></div></div>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const fmt=(v,dp)=>v==null||isNaN(v)?'–':Number(v).toFixed(dp);
+const $=id=>document.getElementById(id);
+['host','port','user'].forEach(k=>{try{const v=localStorage.getItem('mt_'+k);if(v)$(k).value=v;}catch(e){}});
+const chart=new Chart($('chart'),{type:'line',data:{labels:[],datasets:[{label:'°C',data:[],borderColor:'#1f7a6a',pointRadius:0,tension:.3}]},
+  options:{animation:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:6}}}}});
+let client=null,det=0,firstSeq=null,lastSeq=null,got=0,lastSeen=0;
+function log(t){const l=$('log');l.textContent=(new Date().toLocaleTimeString()+'  '+t+'\n'+l.textContent).slice(0,6000);}
+setInterval(()=>{if(lastSeen)$('last').textContent=Math.round((Date.now()-lastSeen)/1000)+' วิ ที่แล้ว';},1000);
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();
+  ['host','port','user'].forEach(k=>{try{localStorage.setItem('mt_'+k,$(k).value);}catch(e){}});
+  if(client)client.end(true);
+  client=mqtt.connect(`wss://${$('host').value.trim()}:${$('port').value}/mqtt`,{username:$('user').value,password:$('pass').value,reconnectPeriod:3000});
+  client.on('connect',()=>{$('conn').textContent='เชื่อมต่อแล้ว';$('conn').className='pill on';client.subscribe('moztrap/#');});
+  client.on('close',()=>{$('conn').textContent='หลุด';$('conn').className='pill off';});
+  client.on('error',err=>log('error: '+err.message));
+  client.on('message',(topic,buf)=>{
+    const s=buf.toString();log(topic+'  '+s);
+    if(topic==='moztrap/gateway/online'){$('gw').textContent=s==='1'?'ออนไลน์':'ออฟไลน์';$('gw').className='pill '+(s==='1'?'on':'off');return;}
+    let d;try{d=JSON.parse(s);}catch(e){return;}
+    if(topic.endsWith('/status')){
+      lastSeen=Date.now();$('temp').textContent=fmt(d.temp_c,1);$('snd').textContent=fmt(d.sound_dbfs,1);
+      if(firstSeq===null)firstSeq=d.seq;lastSeq=d.seq;got++;
+      const exp=lastSeq-firstSeq+1;$('loss').textContent=exp>0?(Math.max(0,exp-got)/exp*100).toFixed(1)+' %':'–';
+      chart.data.labels.push(new Date().toLocaleTimeString());chart.data.datasets[0].data.push(d.temp_c);
+      if(chart.data.labels.length>150){chart.data.labels.shift();chart.data.datasets[0].data.shift();}chart.update();
+    }else if(topic.endsWith('/event')&&d.event==='detect'){$('det').textContent=++det;}
+    else if(topic==='moztrap/gateway/env'){$('co2').textContent=fmt(d.co2_ppm,0);$('rt').textContent=fmt(d.temp_c,1);$('rh').textContent=fmt(d.rh,0);$('lux').textContent=fmt(d.lux,0);$('pres').textContent=d.presence?'มี':'ไม่มี';}
+  });
+});
+</script>
+</body>
+</html>
