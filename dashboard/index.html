@@ -6,13 +6,13 @@
 <title>MozTrap Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
 <style>
   :root{
     color-scheme:light;
     --bg:#eef1f6;--side:#ffffff;--panel:#ffffff;--panel2:#f4f6fa;--fg:#0f1626;--fg2:#4a5470;--muted:#5a6380;--line:#e1e6ef;--grid:#e9edf3;
     --accent:#c5f82a;--accent-ink:#4a6800;--on-accent:#111a05;--accent-line:#6f9d00;--accent-soft:#eef9cf;
-    --band:#c7cedb;--temp2:#d63a63;--env:#1f5fc4;
+    --band:#c7cedb;--temp2:#d63a63;--env:#1f5fc4;--thr:#a35a00;--live:#15803d;
     --g1:#8fc400;--g2:#f2c230;--g3:#f2702e;
     --ok:#3d6b00;--ok-bg:#e9f6d2;--bad:#c4283a;--on-bad:#ffffff;--bad-bg:#fde6e8;--warn:#8a5700;--warn-bg:#fdf0d6;
     --flash:#f1fbd4;--shadow:0 1px 2px rgba(15,22,38,.06),0 4px 16px rgba(15,22,38,.05);
@@ -21,7 +21,7 @@
     color-scheme:dark;
     --bg:#0b0f1a;--side:#0e1320;--panel:#131a2a;--panel2:#1a2236;--fg:#eef1f7;--fg2:#a6afc3;--muted:#8590a8;--line:#222b40;--grid:#1f283b;
     --accent:#c5f82a;--accent-ink:#c5f82a;--on-accent:#111a05;--accent-line:#c5f82a;--accent-soft:#23301a;
-    --band:#37415a;--temp2:#ff5c8a;--env:#5aa0ff;
+    --band:#37415a;--temp2:#ff5c8a;--env:#5aa0ff;--thr:#f5a542;--live:#34d36b;
     --g1:#c5f82a;--g2:#f5c542;--g3:#ff7a3d;
     --ok:#c5f82a;--ok-bg:#1f2b14;--bad:#ff6b6b;--on-bad:#1a0508;--bad-bg:#3a1a22;--warn:#f5c542;--warn-bg:#352c12;
     --flash:#26341b;--shadow:none;
@@ -30,140 +30,154 @@
     color-scheme:dark;
     --bg:#0b0f1a;--side:#0e1320;--panel:#131a2a;--panel2:#1a2236;--fg:#eef1f7;--fg2:#a6afc3;--muted:#8590a8;--line:#222b40;--grid:#1f283b;
     --accent:#c5f82a;--accent-ink:#c5f82a;--on-accent:#111a05;--accent-line:#c5f82a;--accent-soft:#23301a;
-    --band:#37415a;--temp2:#ff5c8a;--env:#5aa0ff;
+    --band:#37415a;--temp2:#ff5c8a;--env:#5aa0ff;--thr:#f5a542;--live:#34d36b;
     --g1:#c5f82a;--g2:#f5c542;--g3:#ff7a3d;
     --ok:#c5f82a;--ok-bg:#1f2b14;--bad:#ff6b6b;--on-bad:#1a0508;--bad-bg:#3a1a22;--warn:#f5c542;--warn-bg:#352c12;
     --flash:#26341b;--shadow:none;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Poppins","Noto Sans Thai",system-ui,sans-serif;overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "IBM Plex Sans Thai","IBM Plex Sans Thai Looped",system-ui,sans-serif;overflow-x:hidden}
   svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-  .app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+  .app{display:grid;grid-template-columns:228px minmax(0,1fr);min-height:100vh}
 
   /* ---------- sidebar ---------- */
-  .side{background:var(--side);border-right:1px solid var(--line);padding:24px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  .side{background:var(--side);border-right:1px solid var(--line);padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
   .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.01em;padding:0 8px;color:var(--fg);text-decoration:none}
   .logo .mark{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
   .btn.navtoggle{display:none}
-  .side h4{font-size:13px;font-weight:600;color:var(--muted);margin:26px 8px 8px;letter-spacing:.02em}
+  .side h4{font-size:13px;font-weight:600;color:var(--muted);margin:24px 8px 8px;letter-spacing:.02em}
   nav{display:flex;flex-direction:column;gap:4px}
-  nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:var(--fg2);text-decoration:none;font-size:14px;font-weight:500}
+  nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:var(--fg2);text-decoration:none;font-size:14.5px;font-weight:500}
   nav a:hover{background:var(--panel2);color:var(--fg)}
   nav a.active{background:var(--panel2);color:var(--fg)}
   nav a.active svg{color:var(--accent-ink)}
-  .sidecard{margin-top:auto;flex:none;background:var(--accent);color:var(--on-accent);border-radius:18px;padding:16px;font-size:12.5px;line-height:1.55}
+  .sidecard{margin-top:auto;flex:none;background:var(--accent);color:var(--on-accent);border-radius:18px;padding:16px;font-size:13px;line-height:1.55}
   .sidecard b{display:block;font-size:15px;margin-bottom:4px}
-  .sidecard .flow{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px}
-  .sidecard .flow span{background:var(--on-accent);color:var(--accent);border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600}
 
   /* ---------- main ---------- */
-  main{padding:20px 28px 48px;min-width:0}
+  main{padding:18px 26px 48px;min-width:0}
   section{scroll-margin-top:16px}
-  .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:16px}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:14px}
   .title{margin-right:auto;min-width:0}
-  .title h1{font-size:24px;margin:0;line-height:1.3;letter-spacing:-.01em}
-  .title p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .title h1{font-size:24px;font-weight:700;margin:0;line-height:1.3}
+  .title p{margin:0;color:var(--muted);font-size:13px}
   .status{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:13px;font-weight:600;background:var(--panel2);color:var(--fg2);white-space:nowrap;border:1px solid var(--line)}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:999px;font-size:13px;font-weight:600;background:var(--panel2);color:var(--fg2);white-space:nowrap;border:1px solid var(--line)}
   .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.8}
   .pill.on{background:var(--ok-bg);color:var(--ok);border-color:transparent} .pill.off{background:var(--bad-bg);color:var(--bad);border-color:transparent} .pill.wait{background:var(--warn-bg);color:var(--warn);border-color:transparent}
   .pill.on::before{animation:pulse 1.6s infinite}
   @keyframes pulse{50%{opacity:.2}}
   .seen{font-size:13px;color:var(--fg2);font-variant-numeric:tabular-nums;white-space:nowrap}
   .seen b{color:var(--fg);font-weight:600}
-  .btn{font:inherit;font-size:13px;font-weight:500;padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn{font:inherit;font-size:13px;font-weight:500;padding:5px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
   .btn:hover{color:var(--fg)}
+  .btn[aria-expanded="true"]{background:var(--accent);color:var(--on-accent);border-color:transparent}
   .btn svg.i{width:16px;height:16px}
 
-  details.conn{background:var(--panel);border:1px solid var(--line);border-radius:18px;margin-bottom:18px;box-shadow:var(--shadow)}
-  details.conn summary{cursor:pointer;padding:11px 18px;font-weight:600;font-size:14px;color:var(--fg2);list-style:none;display:flex;align-items:center;gap:10px}
-  details.conn summary::-webkit-details-marker{display:none}
-  details.conn summary .chev{transition:transform .2s;width:16px;height:16px} details.conn[open] summary .chev{transform:rotate(90deg)}
-  form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:0 18px 18px}
+  .conn{margin-bottom:14px;padding:16px 18px}
+  .conn h3{font-size:14px;margin:0 0 10px;color:var(--fg2);font-weight:600}
+  form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
   label{font-size:12px;color:var(--fg2);display:flex;flex-direction:column;gap:4px;flex:1 1 150px;min-width:0}
   label.host{flex:3 1 260px} label.port{flex:0 1 90px}
-  input{font:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--fg);width:100%;min-width:0}
+  input{font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--fg);width:100%;min-width:0}
   input:focus{outline:2px solid var(--accent-line);outline-offset:0}
-  button.go{font:inherit;font-weight:600;padding:9px 22px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);cursor:pointer}
+  button.go{font:inherit;font-weight:600;padding:8px 22px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);cursor:pointer}
 
-  .row{display:grid;gap:18px;margin-bottom:18px}
-  .row.a{grid-template-columns:minmax(0,1fr) 330px}
-  .row.b{grid-template-columns:minmax(0,1fr) 330px;align-items:start}
-  .row.c{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .col{display:flex;flex-direction:column;gap:18px;min-width:0}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 22px;min-width:0;box-shadow:var(--shadow)}
-  .card.flex{display:flex;flex-direction:column}
-  .chead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:14px}
-  .chead h2,.chead h3{font-size:17px;font-weight:600;margin:0;letter-spacing:-.005em;min-width:0;overflow-wrap:anywhere}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px;min-width:0;box-shadow:var(--shadow)}
+  .stack{margin-bottom:16px}
+  .chead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:12px}
+  .chead h2,.chead h3{font-size:17px;font-weight:600;margin:0;min-width:0;overflow-wrap:anywhere}
   .chead .hint{font-size:12.5px;color:var(--muted);margin:0;flex-basis:100%}
   .chead .grow{margin-right:auto}
-  .fresh{font-size:12px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--panel2);color:var(--fg2);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .fresh{font-size:12px;font-weight:600;padding:3px 11px;border-radius:999px;background:var(--panel2);color:var(--fg2);white-space:nowrap;font-variant-numeric:tabular-nums}
   .fresh.ok{background:var(--ok-bg);color:var(--ok)}
   .fresh.stale{background:var(--bad);color:var(--on-bad);animation:pulse 1.2s infinite}
 
+  /* ---------- flow bar ---------- */
+  .flowcard{padding:12px 20px;margin-bottom:16px}
+  .flow{display:flex;align-items:center;gap:0}
+  .fnode{display:flex;align-items:center;gap:10px;flex:none;padding:6px 12px 6px 6px;border-radius:999px;background:var(--panel2);transition:box-shadow .5s,background-color .5s;position:relative}
+  .fnode.ping{box-shadow:0 0 0 2px var(--accent-line);background:var(--flash);transition:none}
+  .fnode .badge{width:36px;height:36px;position:relative}
+  .fnode .badge svg.i{width:18px;height:18px}
+  .fl b{display:block;font-size:14px;font-weight:600;line-height:1.2}
+  .fl small{display:block;font-size:11.5px;color:var(--muted);line-height:1.25;white-space:nowrap}
+  .sdot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:var(--muted);border:2px solid var(--panel2)}
+  .sdot.ok{background:var(--live)} .sdot.bad{background:var(--bad)} .sdot.wait{background:var(--warn)}
+  .flink{flex:1;position:relative;height:46px;min-width:48px}
+  .flink .line{position:absolute;left:8px;right:12px;top:50%;height:2px;margin-top:-1px;background:repeating-linear-gradient(90deg,var(--muted) 0 6px,transparent 6px 11px);opacity:.7;transition:background .4s,box-shadow .4s,opacity .4s}
+  .flink .line::after{content:"";position:absolute;right:-9px;top:-5px;border:6px solid transparent;border-left:8px solid var(--muted);transition:border-color .4s}
+  .flink.hot .line{background:var(--accent-line);opacity:1;box-shadow:0 0 10px var(--accent-line);transition:none}
+  .flink.hot .line::after{border-left-color:var(--accent-line);transition:none}
+  .flink .proto{position:absolute;left:0;right:0;top:-1px;text-align:center;font-size:11.5px;font-weight:600;color:var(--fg2);letter-spacing:.02em;white-space:nowrap}
+  .flink.hot .proto{color:var(--accent-ink)}
+  .fdot{position:absolute;top:50%;left:8px;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--accent-line),0 0 14px 3px var(--accent);pointer-events:none;animation:travelX .4s linear backwards}
+  @keyframes travelX{from{left:8px}to{left:calc(100% - 12px)}}
+  @keyframes travelY{from{top:4px}to{top:calc(100% - 8px)}}
+
   /* ---------- metric tiles ---------- */
-  .tiles{display:grid;gap:12px}
-  .tiles.node{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tiles{display:grid;gap:10px}
+  .tiles.node{grid-template-columns:repeat(7,minmax(0,1fr))}
   .tiles.gw{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .tile{background:var(--panel2);border-radius:16px;padding:14px 16px;min-width:0;position:relative;transition:background-color .9s,box-shadow .9s;box-shadow:0 0 0 1px transparent}
+  .tile{background:var(--panel2);border-radius:16px;padding:12px 14px;min-width:0;position:relative;transition:background-color .9s,box-shadow .9s;box-shadow:0 0 0 1px transparent}
   .tile.flash{background:var(--flash);box-shadow:0 0 0 2px var(--accent-line);transition:none}
-  .tile .th{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-  .badge{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--bb);color:var(--bi,#fff)}
-  .badge svg.i{width:19px;height:19px}
-  .b-lime{--bb:#c5f82a;--bi:#111a05}.b-violet{--bb:#7c5cff}.b-pink{--bb:#ff4d8d}.b-orange{--bb:#ff8a3d;--bi:#2a1200}.b-blue{--bb:#3d8bff}.b-teal{--bb:#1fbf9f;--bi:#04241e}.b-red{--bb:#ff5a5a}.b-yellow{--bb:#ffc93d;--bi:#2a1f00}
-  .tile .k{font-size:12.5px;color:var(--fg2);line-height:1.35;min-width:0}
-  .tile .vr{display:flex;align-items:center;flex-wrap:wrap;gap:0 5px;min-height:42px}
-  .tile .v{font-size:27px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
-  .tile .u{font-size:13.5px;font-weight:500;color:var(--fg2);align-self:flex-end;padding-bottom:5px}
-  .tile .sub{font-size:12px;color:var(--muted);display:block;min-height:1.4em;font-variant-numeric:tabular-nums;margin-top:2px}
+  .tile .th{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px}
+  .badge{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--bb);color:var(--bi,#fff)}
+  .badge svg.i{width:17px;height:17px}
+  .b-lime{--bb:#c5f82a;--bi:#111a05}.b-violet{--bb:#7c5cff}.b-pink{--bb:#ff4d8d}.b-orange{--bb:#ff8a3d;--bi:#2a1200}.b-blue{--bb:#3d8bff}.b-teal{--bb:#1fbf9f;--bi:#04241e}.b-red{--bb:#ff5a5a}.b-yellow{--bb:#ffc93d;--bi:#2a1f00}.b-slate{--bb:#64708a}
+  .tile .k{font-size:12.5px;color:var(--fg2);line-height:1.3;min-width:0}
+  .tile .vr{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;min-height:40px}
+  .tile .v{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+  .tile .u{font-size:14px;font-weight:600;color:var(--fg2);align-self:flex-end;padding-bottom:5px}
+  .tile .sub{font-size:11.5px;color:var(--muted);display:block;min-height:1.4em;font-variant-numeric:tabular-nums;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tile .sub.hit{color:var(--accent-ink);font-weight:600}
   .tile.pending .v{font-size:15px;font-weight:500;color:var(--muted)}
   .tile.na .v{font-size:15px;font-weight:500;color:var(--muted);font-style:italic;opacity:.85}
   .tile.na .u,.tile.pending .u{display:none}
-  .tile.hero .vr{min-height:62px}
-  .tile.hero .v{font-size:46px;line-height:1.2}
-  .tile.hero .u{font-size:16px;padding-bottom:9px}
-  .tile.hero.na .v,.tile.hero.pending .v{font-size:22px}
-  .card.tile{background:var(--panel);border-radius:20px;padding:18px 22px}
-  .card.tile.flash{background:var(--flash)}
-  .meter{height:10px;border-radius:5px;background:var(--grid);margin-top:8px;overflow:hidden}
-  .meter i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--g1),var(--g2) 70%,var(--g3));transition:width .4s ease}
+  .tile.hero{box-shadow:inset 0 0 0 1px var(--accent-line)}
+  .tile.hero.flash{box-shadow:0 0 0 2px var(--accent-line)}
+  .tile.hero.na .v,.tile.hero.pending .v{font-size:17px}
+  .meter{height:6px;border-radius:3px;background:var(--grid);margin-top:4px;overflow:hidden}
+  .meter i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--g1),var(--g2) 70%,var(--g3));transition:width .4s ease}
   .meter.mq i{background:var(--accent-line)}
   .tile.na .meter i,.tile.pending .meter i{width:0!important}
 
+  /* ---------- charts row ---------- */
+  .row{display:grid;gap:16px;margin-bottom:16px}
+  .row.charts{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 250px}
+  .row.misc{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+  .chartbox{position:relative;height:250px}
+  .chartbox.snd{height:270px}
+  .live{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+  .live b{font-size:26px;font-weight:700;color:var(--accent-ink)}
+  .live b.na{font-size:15px;font-weight:500;font-style:italic;color:var(--muted)}
+  .live span{font-size:13px;color:var(--fg2)}
+  .legend{display:flex;gap:4px 16px;font-size:12.5px;color:var(--fg2);flex-wrap:wrap;align-items:center;margin-top:8px}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .legend i.dash{height:0;border-top:3px dashed;border-radius:0;width:16px;vertical-align:3px}
+  .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:0 16px}
+  .empty span{background:var(--panel);color:var(--muted);font-size:13.5px;text-align:center;padding:5px 14px;border-radius:999px;border:1px solid var(--line)}
+  .empty.na span{font-style:italic}
+
   /* ---------- gauge ---------- */
-  .gauge{display:flex;flex-direction:column;align-items:center;padding-bottom:16px}
-  .gauge .chead{width:100%;margin-bottom:6px}
-  .gwrap{position:relative;width:100%;max-width:250px}
+  .gauge{display:flex;flex-direction:column;align-items:center}
+  .gauge .chead{width:100%}
+  .gwrap{position:relative;width:100%;max-width:220px;margin-top:8px}
   .gwrap svg{width:100%;display:block}
   .g-bg{fill:none;stroke:var(--grid);stroke-width:20;stroke-linecap:round}
   .g-fg{fill:none;stroke:url(#gg);stroke-width:20;stroke-linecap:round;transition:stroke-dasharray .6s ease,opacity .3s}
-  .gtxt{position:absolute;left:0;right:0;bottom:2px;text-align:center}
-  .gtxt .gv{font-size:38px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-  .gtxt .gv.na{font-size:17px;font-weight:500;color:var(--muted);font-style:italic}
-  .gtxt .gv.pending{font-size:17px;font-weight:500;color:var(--muted)}
-  .gtxt .gl{font-size:13px;color:var(--fg2);font-weight:500}
-  .gends{display:flex;justify-content:space-between;width:100%;max-width:250px;font-size:12px;color:var(--muted);padding:2px 4px 0}
-  .gsub{margin-top:6px;font-size:12.5px;color:var(--fg2);text-align:center;font-variant-numeric:tabular-nums}
-
-  /* ---------- charts ---------- */
-  .chartbox{position:relative;height:240px}
-  .chartbox.big{flex:1;min-height:300px;height:auto}
-  .live{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
-  .live b{font-size:26px;font-weight:700;color:var(--accent-ink);letter-spacing:-.01em}
-  .live b.na{font-size:15px;font-weight:500;font-style:italic;color:var(--muted)}
-  .live span{font-size:13px;color:var(--fg2)}
-  .legend{display:flex;gap:6px 16px;font-size:12.5px;color:var(--fg2);flex-wrap:wrap;align-items:center}
-  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-  .legend i.dash{height:0;border-top:3px dashed;border-radius:0;width:14px;vertical-align:3px}
-  .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:0 16px}
-  .empty span{background:var(--panel);color:var(--muted);font-size:13.5px;text-align:center;padding:6px 14px;border-radius:999px;border:1px solid var(--line)}
-  .empty.na span{font-style:italic}
+  .gtxt{position:absolute;left:0;right:0;bottom:0;text-align:center}
+  .gtxt .gv{font-size:36px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  .gtxt .gv.pending{font-size:15px;font-weight:500;color:var(--muted);padding-bottom:4px}
+  .gtxt .gl{font-size:12.5px;color:var(--fg2);font-weight:500}
+  .gends{display:flex;justify-content:space-between;width:100%;max-width:220px;font-size:12px;color:var(--muted);padding:2px 2px 0}
+  .gsub{margin-top:10px;font-size:12.5px;color:var(--fg2);text-align:center;font-variant-numeric:tabular-nums;line-height:1.45}
 
   /* ---------- recent detections ---------- */
-  .recent{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:262px;overflow:auto}
-  .recent li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--panel2);animation:slidein .5s ease}
+  .recent{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:250px;overflow:auto}
+  .recent li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:14px;background:var(--panel2);animation:slidein .5s ease}
   .recent li:first-child{box-shadow:inset 3px 0 0 var(--accent-line)}
   @keyframes slidein{from{opacity:0;transform:translateY(-8px)}}
   .recent .rt{flex:1;min-width:0}
@@ -172,24 +186,24 @@
   .recent .conf{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;color:var(--accent-ink);white-space:nowrap}
   .recent .conf.na{font-weight:500;font-size:12.5px;font-style:italic;color:var(--muted)}
   .emptystate{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;color:var(--muted);font-size:13.5px;text-align:center}
-  .emptystate .badge{--bb:var(--panel2);--bi:var(--muted);width:48px;height:48px}
+  .emptystate .badge{--bb:var(--panel2);--bi:var(--muted);width:46px;height:46px}
 
   /* ---------- event log table ---------- */
-  .tablewrap{max-height:420px;overflow:auto;margin:0 -22px -20px;border-top:1px solid var(--line)}
+  .tablewrap{max-height:400px;overflow:auto;margin:0 -20px -18px;border-top:1px solid var(--line)}
   table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px}
-  thead th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:12px 10px;border-bottom:1px solid var(--line)}
-  th:first-child,td:first-child{padding-left:22px} th:last-child,td:last-child{padding-right:22px}
-  col.c1{width:110px} col.c2{width:180px}
-  td{padding:11px 10px;border-bottom:1px solid var(--grid);vertical-align:middle;min-width:0}
+  thead th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:9px 8px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{padding-left:20px} th:last-child,td:last-child{padding-right:20px}
+  col.c1{width:92px} col.c2{width:124px}
+  td{padding:6px 8px;border-bottom:1px solid var(--grid);vertical-align:middle;min-width:0}
   tbody tr:hover{background:var(--panel2)}
-  td.t{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
+  td.t{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
   td.m{color:var(--fg);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-  .tag{display:inline-block;max-width:100%;font-size:12px;font-weight:600;padding:3px 10px;border-radius:8px;border:1px solid var(--line);color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .tag{display:inline-block;max-width:100%;font-size:12px;font-weight:600;padding:1px 9px;border-radius:7px;border:1px solid var(--line);color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
   .tag.ev{background:var(--warn-bg);color:var(--warn);border-color:transparent}
   .tag.on{background:var(--ok-bg);color:var(--ok);border-color:transparent}
   .tag.off,.tag.err{background:var(--bad-bg);color:var(--bad);border-color:transparent}
   .tag.env{color:var(--env);border-color:currentColor}
-  tr.none td{color:var(--muted);text-align:center;padding:28px 10px}
+  tr.none td{color:var(--muted);text-align:center;padding:24px 10px}
   tr.new{animation:rowin 1.2s ease}
   @keyframes rowin{from{background:var(--flash)}}
 
@@ -198,13 +212,17 @@
   .toast.show{transform:translate(-50%,0)}
 
   /* ---------- responsive ---------- */
-  @media (max-width:1200px){
-    .row.a,.row.b{grid-template-columns:minmax(0,1fr) 290px}
+  @media (max-width:1360px){
+    .tiles.node{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:1250px){
+    .row.charts{grid-template-columns:minmax(0,1fr) 260px}
+    .row.charts>.sndcard{grid-column:1/-1}
     .tiles.gw{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .fl small{display:none}
   }
   @media (max-width:1050px){
-    .row.a,.row.b,.row.c{grid-template-columns:minmax(0,1fr)}
-    .row.a .col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .row.misc{grid-template-columns:minmax(0,1fr)}
   }
   @media (max-width:900px){
     .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
@@ -215,26 +233,34 @@
     .side h4,.sidecard{display:none}
     nav{display:none;flex-basis:100%;padding-top:8px}
     .side.open nav{display:flex}
-    main{padding:18px 16px 40px}
+    main{padding:16px 16px 40px}
     section{scroll-margin-top:70px}
   }
+  @media (max-width:640px){
+    /* flow bar goes vertical */
+    .flow{flex-direction:column;align-items:stretch}
+    .fnode{border-radius:14px}
+    .fl small{display:block}
+    .flink{height:30px;min-width:0;flex:none}
+    .flink .line{left:23px;right:auto;top:3px;bottom:10px;width:2px;height:auto;margin:0;background:repeating-linear-gradient(180deg,var(--muted) 0 5px,transparent 5px 9px)}
+    .flink .line::after{right:auto;left:-5px;top:auto;bottom:-10px;border:6px solid transparent;border-top:8px solid var(--muted);border-bottom:0}
+    .flink.hot .line::after{border-top-color:var(--accent-line);border-left-color:transparent}
+    .flink .proto{left:40px;right:auto;top:50%;transform:translateY(-50%);text-align:left}
+    .fdot{left:24px;top:4px;margin:0 0 0 -6px;animation-name:travelY}
+  }
   @media (max-width:700px){
-    .row.a .col{display:flex}
+    .row.charts{grid-template-columns:minmax(0,1fr)}
     .tiles.node,.tiles.gw{grid-template-columns:repeat(2,minmax(0,1fr))}
     .card{padding:16px}
-    .card.tile{padding:16px}
+    .flowcard{padding:12px 14px}
     .tablewrap{margin:0 -16px -16px}
     th:first-child,td:first-child{padding-left:16px} th:last-child,td:last-child{padding-right:16px}
-    .tile{padding:12px}
-    .tile .v{font-size:23px}
-    .tile.hero .v{font-size:38px}
-    .tile.hero.na .v,.tile.hero.pending .v{font-size:20px}
-    .badge{width:34px;height:34px}
-    .chartbox.big{min-height:250px} .chartbox{height:220px}
+    .tile .v{font-size:24px}
+    .chartbox.snd{height:240px} .chartbox{height:220px}
     .title h1{font-size:21px}
     thead{display:none}
     table,tbody{display:block}
-    tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:10px 16px;border-bottom:1px solid var(--grid);align-items:center}
+    tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:7px 16px;border-bottom:1px solid var(--grid);align-items:center}
     td{display:block;padding:0!important;border:0}
     td.m{grid-column:1/-1}
     tr.none{display:block} tr.none td{padding:24px 0!important}
@@ -247,6 +273,8 @@
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
   <symbol id="i-router" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M12 13V9M8.5 7a5 5 0 0 1 7 0M6 4.5a8.5 8.5 0 0 1 12 0"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-web" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 14l2 2-2 2M12 18h4"/></symbol>
   <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 20v-8M9 20V6M14 20v-10M19 20V4"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
   <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1M7 8v8M11 4v16M15 8v8M19 10v4"/></symbol>
@@ -260,10 +288,8 @@
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
-  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
-  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
 </svg>
 
 <div class="app">
@@ -274,12 +300,11 @@
   <nav id="nav">
     <a href="#overview" class="active"><svg class="i"><use href="#i-grid"/></svg>Overview</a>
     <a href="#node"><svg class="i"><use href="#i-chip"/></svg>Sensor node</a>
-    <a href="#gateway"><svg class="i"><use href="#i-router"/></svg>Gateway</a>
     <a href="#spectrum"><svg class="i"><use href="#i-bars"/></svg>Spectrum</a>
+    <a href="#gateway"><svg class="i"><use href="#i-router"/></svg>Gateway</a>
     <a href="#eventlog"><svg class="i"><use href="#i-list"/></svg>Event log</a>
   </nav>
-  <div class="sidecard"><b>กับดักยุงอัจฉริยะ</b>ฟังเสียงปีกยุงช่วง 350–800 Hz ด้วย INMP441 แล้วส่งผ่าน ESP-NOW ขึ้น MQTT
-    <div class="flow"><span>Node</span><span>Gateway</span><span>EMQX</span></div></div>
+  <div class="sidecard"><b>กับดักยุงอัจฉริยะ</b>ฟังเสียงปีกยุงช่วง 350–800 Hz ด้วย INMP441 แล้วส่งผ่าน ESP-NOW และ MQTT/TLS มาแสดงบนหน้านี้แบบ real-time</div>
 </aside>
 
 <main>
@@ -290,12 +315,13 @@
       <span id="pMqtt" class="pill">MQTT ยังไม่เชื่อม</span>
       <span id="pGw" class="pill">Gateway ?</span>
       <span class="seen">ข้อมูลล่าสุด: <b id="seen">รอข้อมูล</b></span>
+      <button id="cfgBtn" class="btn" type="button" aria-expanded="true" aria-controls="conn">⚙ ตั้งค่า</button>
       <button id="theme" class="btn" type="button" title="สลับธีม"><svg class="i"><use href="#i-moon"/></svg><span id="themeTxt">ธีม: อัตโนมัติ</span></button>
     </div>
   </div>
 
-  <details class="conn" id="conn" open>
-    <summary><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-plug"/></svg>การเชื่อมต่อ MQTT (WSS)</summary>
+  <div class="card conn" id="conn">
+    <h3>การเชื่อมต่อ MQTT (WSS)</h3>
     <form id="f">
       <label class="host">Host<input id="host" placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com" required autocomplete="off"></label>
       <label class="port">WSS port<input id="port" value="8084" inputmode="numeric"></label>
@@ -303,81 +329,77 @@
       <label>Password<input id="pass" type="password" required autocomplete="current-password"></label>
       <button class="go">เชื่อมต่อ</button>
     </form>
-  </details>
+  </div>
 
-  <div class="row a">
-    <div class="card flex">
-      <div class="chead"><h3 class="grow">ระดับเสียง real-time <span class="nodeName">(trap-01)</span></h3>
-        <div class="live"><b id="sndNow">–</b><span>dBFS</span></div>
-        <p class="hint">dBFS จาก node ทุก ~2 วินาที · 2 นาทีล่าสุด (60 จุด)</p></div>
-      <div class="chartbox big"><canvas id="cSnd"></canvas><div class="empty" id="eSnd"><span>รอข้อมูลเสียงจาก node…</span></div></div>
-    </div>
-    <div class="col">
-      <div class="card gauge">
-        <div class="chead"><h3 class="grow" id="gTitle">โอกาสเป็นเสียงยุง</h3></div>
-        <div class="gwrap">
-          <svg viewBox="0 0 240 132" aria-hidden="true">
-            <defs><linearGradient id="gg" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="220" y2="0">
-              <stop offset="0" style="stop-color:var(--g1)"/><stop offset=".6" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs>
-            <path class="g-bg" d="M20 120 A100 100 0 0 1 220 120" pathLength="100"/>
-            <path class="g-fg" id="gArc" d="M20 120 A100 100 0 0 1 220 120" pathLength="100" stroke-dasharray="0 200" style="opacity:0"/>
-          </svg>
-          <div class="gtxt"><div class="gv pending" id="gVal">รอข้อมูล</div><div class="gl" id="gLbl">mosq_ratio</div></div>
-        </div>
-        <div class="gends"><span id="gMin">0%</span><span id="gMax">100%</span></div>
-        <div class="gsub" id="gSub">สัดส่วนพลังงานเสียงในช่วง 350–800 Hz</div>
-      </div>
-      <div class="card tile hero pending" id="t-snd"><div class="th"><span class="badge b-lime"><svg class="i"><use href="#i-wave"/></svg></span><span class="k">ระดับเสียง (INMP441)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">dBFS</span></div><div class="meter"><i id="sndBar"></i></div><span class="sub">ห้องเงียบ ≈ −40 · ปรบมือ ≈ −15</span></div>
+  <div class="card flowcard" aria-label="เส้นทางข้อมูล">
+    <div class="flow" id="flow">
+      <div class="fnode" id="fn-0"><span class="badge b-lime"><svg class="i"><use href="#i-chip"/></svg><i class="sdot" id="sd-0"></i></span><span class="fl"><b>Node</b><small>ESP32 · INMP441</small></span></div>
+      <div class="flink" id="fl-0"><span class="proto">ESP-NOW</span><span class="line"></span></div>
+      <div class="fnode" id="fn-1"><span class="badge b-blue"><svg class="i"><use href="#i-router"/></svg><i class="sdot" id="sd-1"></i></span><span class="fl"><b>Gateway</b><small>ESP32 · SCD40</small></span></div>
+      <div class="flink" id="fl-1"><span class="proto">MQTT/TLS</span><span class="line"></span></div>
+      <div class="fnode" id="fn-2"><span class="badge b-violet"><svg class="i"><use href="#i-server"/></svg><i class="sdot" id="sd-2"></i></span><span class="fl"><b>EMQX</b><small>MQTT broker</small></span></div>
+      <div class="flink" id="fl-2"><span class="proto">WSS</span><span class="line"></span></div>
+      <div class="fnode" id="fn-3"><span class="badge b-slate"><svg class="i"><use href="#i-web"/></svg><i class="sdot ok" id="sd-3"></i></span><span class="fl"><b>Web</b><small>dashboard นี้</small></span></div>
     </div>
   </div>
 </section>
 
 <section id="node">
-  <div class="row b">
-    <div class="card">
-      <div class="chead"><h2 class="grow">Sensor node <span class="nodeName">(trap-01)</span></h2><span class="fresh" id="nodeSeen">รอข้อมูลจาก node…</span></div>
-      <div class="tiles node">
-        <div class="tile pending" id="t-peak"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-pulse"/></svg></span><span class="k">ความถี่เด่น (FFT)</span></div>
-          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">Hz</span></div><span class="sub"></span></div>
-        <div class="tile pending" id="t-mosq"><div class="th"><span class="badge b-pink"><svg class="i"><use href="#i-target"/></svg></span><span class="k">พลังงานช่วงยุง 350–800 Hz</span></div>
-          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><div class="meter mq"><i id="mosqBar"></i></div></div>
-        <div class="tile pending" id="t-temp"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">อุณหภูมิ (DS18B20)</span></div>
-          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">°C</span></div><span class="sub"></span></div>
-        <div class="tile pending" id="t-seq"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-hash"/></svg></span><span class="k">seq ล่าสุด</span></div>
-          <div class="vr"><span class="v">รอข้อมูล</span></div><span class="sub"></span></div>
-        <div class="tile pending" id="t-loss"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-signal"/></svg></span><span class="k">Packet loss (จาก seq)</span></div>
-          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><span class="sub"></span></div>
-        <div class="tile" id="t-det"><div class="th"><span class="badge b-red"><svg class="i"><use href="#i-bug"/></svg></span><span class="k">ยุงที่ตรวจพบ</span></div>
-          <div class="vr"><span class="v">0</span><span class="u">ตัว</span></div><span class="sub">นับตั้งแต่เปิดหน้านี้</span></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="chead"><h3 class="grow">ตรวจพบยุงล่าสุด</h3><p class="hint">detect event จาก node · ใหม่สุดอยู่บน</p></div>
-      <ul class="recent" id="recent"></ul>
-      <div class="emptystate" id="recentEmpty"><span class="badge"><svg class="i"><use href="#i-bug"/></svg></span>ยังไม่พบยุงตั้งแต่เปิดหน้านี้</div>
+  <div class="card stack">
+    <div class="chead"><h2 class="grow">Sensor node <span class="nodeName">(trap-01)</span></h2><span class="fresh" id="nodeSeen">รอข้อมูลจาก node…</span></div>
+    <div class="tiles node">
+      <div class="tile hero pending" id="t-snd"><div class="th"><span class="badge b-lime"><svg class="i"><use href="#i-wave"/></svg></span><span class="k">เสียง (INMP441)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">dBFS</span></div><div class="meter"><i id="sndBar"></i></div></div>
+      <div class="tile pending" id="t-peak"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-pulse"/></svg></span><span class="k">ความถี่เด่น</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">Hz</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="t-temp"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">อุณหภูมิ (DS18B20)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">°C</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="t-seq"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-hash"/></svg></span><span class="k">seq ล่าสุด</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="t-loss"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-signal"/></svg></span><span class="k">Packet loss</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><span class="sub"></span></div>
+      <div class="tile" id="t-det"><div class="th"><span class="badge b-red"><svg class="i"><use href="#i-bug"/></svg></span><span class="k">ยุงที่ตรวจพบ</span></div>
+        <div class="vr"><span class="v">0</span><span class="u">ตัว</span></div><span class="sub">ตั้งแต่เปิดหน้านี้</span></div>
+      <div class="tile pending" id="t-mosq"><div class="th"><span class="badge b-pink"><svg class="i"><use href="#i-target"/></svg></span><span class="k">พลังงานช่วงยุง</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><div class="meter mq"><i id="mosqBar"></i></div></div>
     </div>
   </div>
 </section>
 
 <section id="spectrum">
-  <div class="row c">
+  <div class="row charts">
+    <div class="card sndcard">
+      <div class="chead"><h3 class="grow">ระดับเสียง real-time <span class="nodeName">(trap-01)</span></h3>
+        <div class="live"><b id="sndNow">–</b><span>dBFS</span></div>
+        <p class="hint">dBFS จาก node ทุก ~2 วินาที · 60 วิล่าสุด</p></div>
+      <div class="chartbox snd"><canvas id="cSnd"></canvas><div class="empty" id="eSnd"><span>รอข้อมูลเสียงจาก node…</span></div></div>
+      <div class="legend"><span><i style="background:var(--accent-line)"></i>ระดับเสียง dBFS</span><span><i class="dash" style="color:var(--thr)"></i>threshold <span id="thrTxt"></span> dBFS</span></div>
+    </div>
     <div class="card">
       <div class="chead"><h3 class="grow">Spectrum (8 bands)</h3><span class="fresh" id="peakTxt">peak –</span>
         <p class="hint">พลังงานแต่ละช่วงความถี่ (dB)</p></div>
-      <div class="chartbox"><canvas id="cSpec"></canvas><div class="empty" id="eSpec"><span>ยังไม่มีข้อมูล FFT จาก node</span></div></div>
-      <div class="legend" style="margin-top:10px"><span><i style="background:var(--accent-line)"></i>ช่วงเสียงปีกยุง 350–800 Hz</span><span><i style="background:var(--band)"></i>ช่วงอื่น</span></div>
+      <div class="chartbox"><canvas id="cSpec"></canvas><div class="empty" id="eSpec"><span>รอข้อมูล FFT</span></div></div>
+      <div class="legend"><span><i style="background:var(--accent-line)"></i>ช่วงปีกยุง 350–800 Hz</span><span><i style="background:var(--band)"></i>ช่วงอื่น</span></div>
     </div>
-    <div class="card">
-      <div class="chead"><h3 class="grow">อุณหภูมิ</h3><p class="hint">°C · 10 นาทีล่าสุด</p></div>
-      <div class="chartbox"><canvas id="cTemp"></canvas><div class="empty" id="eTemp"><span>ยังไม่มีข้อมูลอุณหภูมิ</span></div></div>
-      <div class="legend" style="margin-top:10px"><span><i style="background:var(--accent-line)"></i>Node (DS18B20)</span><span><i class="dash" style="color:var(--temp2)"></i>ห้อง (gateway SCD40)</span></div>
+    <div class="card gauge">
+      <div class="chead"><h3 class="grow">โอกาสเป็นเสียงยุง</h3></div>
+      <div class="gwrap">
+        <svg viewBox="0 0 240 132" aria-hidden="true">
+          <defs><linearGradient id="gg" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="220" y2="0">
+            <stop offset="0" style="stop-color:var(--g1)"/><stop offset=".6" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs>
+          <path class="g-bg" d="M20 120 A100 100 0 0 1 220 120" pathLength="100"/>
+          <path class="g-fg" id="gArc" d="M20 120 A100 100 0 0 1 220 120" pathLength="100" stroke-dasharray="0 200" style="opacity:0"/>
+        </svg>
+        <div class="gtxt"><div class="gv pending" id="gVal">รอข้อมูล FFT</div><div class="gl">mosq_ratio</div></div>
+      </div>
+      <div class="gends"><span>0%</span><span>100%</span></div>
+      <div class="gsub" id="gSub">สัดส่วนพลังงานเสียงในช่วง 350–800 Hz</div>
     </div>
   </div>
 </section>
 
 <section id="gateway">
-  <div class="card" style="margin-bottom:18px">
+  <div class="card stack">
     <div class="chead"><h2 class="grow">Gateway</h2><span class="fresh" id="gwSeen">รอข้อมูลจาก gateway…</span></div>
     <div class="tiles gw">
       <div class="tile pending" id="t-co2"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-cloud"/></svg></span><span class="k">CO₂ (SCD40)</span></div>
@@ -392,6 +414,18 @@
         <div class="vr"><span class="v">รอข้อมูล</span></div></div>
     </div>
   </div>
+  <div class="row misc">
+    <div class="card">
+      <div class="chead"><h3 class="grow">อุณหภูมิ</h3><p class="hint">°C · 10 นาทีล่าสุด</p></div>
+      <div class="chartbox"><canvas id="cTemp"></canvas><div class="empty" id="eTemp"><span>ยังไม่มีข้อมูลอุณหภูมิ</span></div></div>
+      <div class="legend"><span><i style="background:var(--accent-line)"></i>Node (DS18B20)</span><span><i class="dash" style="color:var(--temp2)"></i>ห้อง (gateway SCD40)</span></div>
+    </div>
+    <div class="card">
+      <div class="chead"><h3 class="grow">ตรวจพบยุงล่าสุด</h3><p class="hint">detect event จาก node · ใหม่สุดอยู่บน</p></div>
+      <ul class="recent" id="recent"></ul>
+      <div class="emptystate" id="recentEmpty"><span class="badge"><svg class="i"><use href="#i-bug"/></svg></span>ยังไม่พบยุงตั้งแต่เปิดหน้านี้</div>
+    </div>
+  </div>
 </section>
 
 <section id="eventlog">
@@ -400,7 +434,7 @@
     <div class="tablewrap">
       <table>
         <colgroup><col class="c1"><col class="c2"><col></colgroup>
-        <thead><tr><th>เวลา</th><th>Topic</th><th>รายละเอียด</th></tr></thead>
+        <thead><tr><th>เวลา</th><th>ที่มา</th><th>รายละเอียด</th></tr></thead>
         <tbody id="log"><tr class="none"><td colspan="3">ยังไม่มีข้อความ</td></tr></tbody>
       </table>
     </div>
@@ -416,9 +450,11 @@
 const $=id=>document.getElementById(id);
 const BANDS=[['100','250'],['250','350'],['350','500'],['500','650'],['650','800'],['800','1.2k'],['1.2k','2k'],['2k','4k']];   // two-line axis labels
 const MOSQ_BAND=[false,false,true,true,true,false,false,false];
-const SND_POINTS=60, TEMP_POINTS=300;   // 60×2 s = 2 min, 300 points ≈ 10 min
+const SND_POINTS=30, TEMP_POINTS=300;   // 30×2 s = 60 s of sound, 300 points ≈ 10 min of temperature
+const SOUND_THRESHOLD_DBFS=-30;         // dashed reference line on the sound chart (dBFS); change here to move it
 const MAX_BYTES=4096, NODE_STALE=10000, ENV_STALE=15000;
-const NA='ยังไม่ต่อ';
+const NA='ยังไม่ต่อ', WAIT_FFT='รอข้อมูล FFT';
+const FONT='"IBM Plex Sans Thai","IBM Plex Sans Thai Looped",system-ui,sans-serif';
 const timeStr=d=>d.toLocaleTimeString('th-TH',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const isNum=v=>typeof v==='number'&&isFinite(v);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -427,6 +463,7 @@ const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const num=(v,min,max)=>isNum(v)&&v>=min&&v<=max?v:null;
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 const label=s=>({label:s});   // our own short strings for tile()
+$('thrTxt').textContent=(SOUND_THRESHOLD_DBFS<0?'−':'')+Math.abs(SOUND_THRESHOLD_DBFS);
 
 /* ---------- sidebar nav ---------- */
 $('navtoggle').onclick=()=>{const o=$('side').classList.toggle('open');$('navtoggle').setAttribute('aria-expanded',o);};
@@ -436,6 +473,10 @@ if('IntersectionObserver' in window){
   const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)navLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id));});},{rootMargin:'-30% 0px -60% 0px'});
   document.querySelectorAll('main section').forEach(s=>io.observe(s));
 }
+
+/* ---------- settings panel ---------- */
+function setConn(open){$('conn').hidden=!open;$('cfgBtn').setAttribute('aria-expanded',String(open));}
+$('cfgBtn').onclick=()=>setConn($('conn').hidden);
 
 /* ---------- theme ---------- */
 const THEMES=['auto','light','dark'], THEME_TH={auto:'อัตโนมัติ',light:'สว่าง',dark:'มืด'};
@@ -449,6 +490,30 @@ $('theme').onclick=()=>{theme=THEMES[(THEMES.indexOf(theme)+1)%3];try{localStora
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>recolor());
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function rgba(hex,a){const h=String(hex||'').replace('#','');if(h.length!==6)return 'transparent';const n=parseInt(h,16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+
+/* ---------- flow bar ---------- */
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const SEG_MS=400;   // 3 segments × 400 ms ≈ 1.2 s from Node to Web
+let dotsInFlight=0;
+const hotT=[],pingT=[];
+function hot(i,ms){const L=$('fl-'+i);L.classList.add('hot');clearTimeout(hotT[i]);hotT[i]=setTimeout(()=>L.classList.remove('hot'),ms);}
+function ping(i){const n=$('fn-'+i);n.classList.add('ping');clearTimeout(pingT[i]);pingT[i]=setTimeout(()=>n.classList.remove('ping'),250);}
+function flowPulse(start){   // start: 0 = message from Node, 1 = message from Gateway
+  if(document.hidden)return;
+  const segs=[0,1,2].slice(start);
+  ping(start);
+  if(RM.matches){segs.forEach(i=>hot(i,700));ping(3);return;}   // reduced motion: simple flash, no travelling dot
+  if(dotsInFlight>24)return;   // message burst: skip extra dots
+  segs.forEach((i,k)=>{
+    const d=document.createElement('i');d.className='fdot';d.style.animationDelay=(k*SEG_MS)+'ms';
+    let done=false;const end=()=>{if(done)return;done=true;d.remove();dotsInFlight--;ping(i+1);};
+    d.addEventListener('animationstart',()=>hot(i,SEG_MS+150));
+    d.addEventListener('animationend',end);
+    setTimeout(end,(k+1)*SEG_MS+800);   // fallback if animationend never fires
+    dotsInFlight++;$('fl-'+i).appendChild(d);
+  });
+}
+function sdot(i,cls){$('sd-'+i).className='sdot'+(cls?' '+cls:'');}
 
 /* ---------- tiles ---------- */
 function flash(t){t.classList.add('flash');requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.remove('flash')));}
@@ -464,38 +529,42 @@ function tile(id,val,dp,sub){
   if(sub!==undefined){const e=t.querySelector('.sub');if(e)e.textContent=sub;}
 }
 
-/* ---------- gauge ---------- */
-function gauge(pct,txt,lbl,state){
+/* ---------- gauge (mosq_ratio only) ---------- */
+function gauge(r){
   const arc=$('gArc'),gv=$('gVal');
-  gv.className='gv'+(state?' '+state:'');
-  gv.textContent=txt;$('gLbl').textContent=lbl;
-  if(isNum(pct)){arc.setAttribute('stroke-dasharray',clamp(pct,0,100).toFixed(1)+' 200');arc.style.opacity=pct>0.5?1:0;}
-  else{arc.setAttribute('stroke-dasharray','0 200');arc.style.opacity=0;}
+  if(r===null){gv.className='gv pending';gv.textContent=WAIT_FFT;arc.setAttribute('stroke-dasharray','0 200');arc.style.opacity=0;return;}
+  const pct=r*100;gv.className='gv';gv.textContent=Math.round(pct)+'%';
+  arc.setAttribute('stroke-dasharray',pct.toFixed(1)+' 200');arc.style.opacity=pct>0.5?1:0;
 }
 
 /* ---------- charts ---------- */
-Chart.defaults.font.family='"Poppins","Noto Sans Thai",system-ui,sans-serif';
+Chart.defaults.font.family=FONT;
 Chart.defaults.animation=false;
 const C={};   // colors re-read from CSS on theme change
 const crosshair={id:'crosshair',afterDatasetsDraw(c){
   const a=c.tooltip&&c.tooltip.getActiveElements?c.tooltip.getActiveElements():[];if(!a.length||!C.fg2)return;
   const x=a[0].element.x,{top,bottom}=c.chartArea,ctx=c.ctx;
   ctx.save();ctx.setLineDash([4,4]);ctx.lineWidth=1.5;ctx.strokeStyle=C.fg2;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.restore();}};
+const threshold={id:'threshold',beforeDatasetsDraw(c){
+  if(!C.thr)return;const y=c.scales.y.getPixelForValue(SOUND_THRESHOLD_DBFS),{left,right}=c.chartArea,ctx=c.ctx;
+  ctx.save();ctx.setLineDash([7,5]);ctx.lineWidth=1.5;ctx.strokeStyle=C.thr;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+  ctx.fillStyle=C.thr;ctx.font='600 11px '+FONT;ctx.textAlign='right';ctx.textBaseline='bottom';
+  ctx.fillText('threshold '+$('thrTxt').textContent+' dBFS',right-4,y-3);ctx.restore();}};
 const mosqZone={id:'mosqZone',beforeDatasetsDraw(c){
   const xs=c.scales.x,{top,bottom}=c.chartArea,ctx=c.ctx;
   if(!xs||!C.line||!c.data.datasets[0].data.some(v=>v))return;   // no zone while there is no FFT data
   const w=(xs.getPixelForValue(1)-xs.getPixelForValue(0))/2;
   const x0=xs.getPixelForValue(2)-w,x1=xs.getPixelForValue(4)+w;
   ctx.save();ctx.fillStyle=rgba(C.line,.10);ctx.fillRect(x0,top,x1-x0,bottom-top);
-  ctx.fillStyle=C.ink;ctx.font='600 11px Poppins,"Noto Sans Thai",sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.fillStyle=C.ink;ctx.font='600 11px '+FONT;ctx.textAlign='center';ctx.textBaseline='top';
   ctx.fillText('ช่วงยุง',(x0+x1)/2,top+4);ctx.restore();}};
 const baseOpts=()=>({responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
   plugins:{legend:{display:false},tooltip:{displayColors:false,padding:10,cornerRadius:10,borderWidth:1,titleFont:{weight:'500'},bodyFont:{weight:'600',size:13}}},
-  scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,maxRotation:0}},y:{grid:{}}}});
+  scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,maxRotation:0,autoSkipPadding:16}},y:{grid:{}}}});
 
 const cSnd=new Chart($('cSnd'),{type:'line',data:{labels:[],datasets:[{label:'dBFS',data:[],borderWidth:3,pointRadius:0,pointHoverRadius:7,pointHoverBorderWidth:3,tension:.4,cubicInterpolationMode:'monotone',fill:'start',
     backgroundColor:ctx=>{const ch=ctx.chart,a=ch.chartArea;if(!a||!C.line)return 'transparent';const g=ch.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,rgba(C.line,.45));g.addColorStop(1,rgba(C.line,0));return g;}}]},
-  plugins:[crosshair],
+  plugins:[threshold,crosshair],
   options:(o=>{o.scales.y.min=-80;o.scales.y.max=0;o.scales.y.ticks={stepSize:20};
     o.plugins.tooltip.callbacks={label:c=>c.parsed.y.toFixed(1)+' dBFS'};return o;})(baseOpts())});
 
@@ -511,10 +580,11 @@ const cTemp=new Chart($('cTemp'),{type:'line',data:{labels:[],datasets:[
   plugins:[crosshair],
   options:(o=>{o.plugins.tooltip.displayColors=true;o.plugins.tooltip.callbacks={label:c=>c.dataset.label+': '+(c.parsed.y==null?NA:c.parsed.y.toFixed(1)+' °C')};return o;})(baseOpts())});
 
+const charts=[cSnd,cSpec,cTemp];
 function recolor(){
   Object.assign(C,{fg:css('--fg'),fg2:css('--fg2'),muted:css('--muted'),grid:css('--grid'),line:css('--accent-line'),ink:css('--accent-ink'),
-    band:css('--band'),t2:css('--temp2'),panel:css('--panel'),panel2:css('--panel2'),border:css('--line')});
-  for(const c of [cSnd,cSpec,cTemp]){
+    band:css('--band'),t2:css('--temp2'),thr:css('--thr'),panel:css('--panel'),panel2:css('--panel2'),border:css('--line')});
+  for(const c of charts){
     for(const ax of Object.values(c.options.scales)){ax.ticks.color=C.muted;ax.grid.color=C.grid;ax.border={color:C.grid,display:false};}
     const tt=c.options.plugins.tooltip;tt.backgroundColor=C.panel2;tt.titleColor=C.fg2;tt.bodyColor=C.fg;tt.borderColor=C.border;
   }
@@ -524,8 +594,9 @@ function recolor(){
   const [n,r]=cTemp.data.datasets;
   n.borderColor=n.backgroundColor=n.pointHoverBorderColor=C.line;r.borderColor=r.backgroundColor=r.pointHoverBorderColor=C.t2;
   n.pointHoverBackgroundColor=r.pointHoverBackgroundColor=C.panel;
-  [cSnd,cSpec,cTemp].forEach(c=>c.update());
+  charts.forEach(c=>c.update());
 }
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>charts.forEach(c=>c.update()));   // redraw canvas text once the web font is in
 function push(chart,lbl,vals,max){
   chart.data.labels.push(lbl);vals.forEach((v,i)=>chart.data.datasets[i].data.push(v));
   while(chart.data.labels.length>max){chart.data.labels.shift();chart.data.datasets.forEach(d=>d.data.shift());}
@@ -539,17 +610,17 @@ function tempScale(){   // keep at least ~4 °C of y span so sensor noise does n
 let roomTemp=null;   // latest gateway temp, merged into the temperature chart at node rate (null when env is stale)
 
 /* ---------- event log ---------- */
-function log(tag,cls,msg){
+function log(src,cls,msg){
   const tb=$('log');const none=tb.querySelector('tr.none');if(none)none.remove();
   const tr=document.createElement('tr');tr.className='new';
   const t=document.createElement('td');t.className='t';t.textContent=timeStr(new Date());
   const g=document.createElement('td');const sp=document.createElement('span');sp.className='tag'+(cls?' '+cls:'');
-  const tg=String(tag).slice(0,48);sp.textContent=tg;sp.title=tg;g.appendChild(sp);
-  const m=document.createElement('td');m.className='m';m.textContent=String(msg).slice(0,240);
+  const tg=String(src).slice(0,32);sp.textContent=tg;sp.title=tg;g.appendChild(sp);
+  const m=document.createElement('td');m.className='m';m.textContent=String(msg).slice(0,200);
   tr.append(t,g,m);tb.prepend(tr);while(tb.children.length>80)tb.lastChild.remove();
   $('logCount').textContent=tb.children.length+' รายการ';
 }
-const f1=(v,dp,u)=>isNum(v)?v.toFixed(dp)+u:NA;
+const lv=(v,dp,u,name)=>v===null?name+' '+NA:v.toFixed(dp)+' '+u;
 
 /* ---------- recent detections + toast ---------- */
 let toastT=0;
@@ -575,24 +646,25 @@ function fresh(el,last,limit){
   const stale=Date.now()-last>limit;
   el.textContent=(stale?'⚠ ขาดการติดต่อ · ':'● ')+'อัปเดต '+ago(last);
   el.className='fresh '+(stale?'stale':'ok');
+  return stale;
 }
 setInterval(()=>{
   if(lastAny)$('seen').textContent=ago(lastAny)+' ('+timeStr(new Date(lastAny))+')';
-  if(lastStatus)fresh($('nodeSeen'),lastStatus,NODE_STALE);
+  if(lastStatus)sdot(0,fresh($('nodeSeen'),lastStatus,NODE_STALE)?'bad':'ok');
   if(lastEnv){fresh($('gwSeen'),lastEnv,ENV_STALE);if(envStale())roomTemp=null;}
   document.querySelectorAll('#recent li').forEach(li=>{li.querySelector('small').textContent=li.dataset.base+' · '+ago(+li.dataset.t);});
 },1000);
 
 /* ---------- packet loss from seq ---------- */
 let firstSeq=null,lastSeq=null,got=0,det=0;
-function trackSeq(seq){
+function trackSeq(seq,src){
   if(seq===null)return;
-  if(lastSeq!==null&&seq<lastSeq){log('node','err','seq รีเซ็ต ('+lastSeq+' → '+seq+') node รีบูต');firstSeq=null;got=0;}
+  if(lastSeq!==null&&seq<lastSeq){log(src,'err','seq รีเซ็ต ('+lastSeq+' → '+seq+') node รีบูต');firstSeq=null;got=0;}
   if(firstSeq===null)firstSeq=seq;
   lastSeq=seq;got++;
   const exp=lastSeq-firstSeq+1,lost=Math.max(0,exp-got);
-  tile('t-loss',exp>0?lost/exp*100:null,1,'หาย '+lost+' จาก '+exp+' แพ็กเก็ต');
-  tile('t-seq',seq,0,'รับแล้ว '+got+' ข้อความ');
+  tile('t-loss',exp>0?lost/exp*100:null,1,'หาย '+lost+' / '+exp);
+  tile('t-seq',seq,0,'รับแล้ว '+got);
 }
 
 /* ---------- handlers ---------- */
@@ -604,38 +676,29 @@ function onStatus(node,d){
   const temp=num(d.temp_c,-40,125);
   const peak=num(d.peak_hz,0,24000);
   const r=num(d.mosq_ratio,0,1);
-  const hasPeak=has(d,'peak_hz'),hasR=has(d,'mosq_ratio');
 
-  let msg='seq '+(seq===null?NA:seq)+' · เสียง '+f1(snd,1,' dBFS')+' · อุณหภูมิ '+f1(temp,1,' °C');
-  if(hasPeak)msg+=' · peak '+f1(peak,0,' Hz');
-  if(hasR)msg+=' · ช่วงยุง '+(r===null?NA:Math.round(r*100)+'%');
+  let msg='seq '+(seq===null?NA:seq)+' · '+lv(snd,0,'dBFS','เสียง');
+  if(has(d,'peak_hz'))msg+=' · '+lv(peak,0,'Hz','peak');
+  msg+=' · '+lv(temp,1,'°C','อุณหภูมิ');
 
   if(lockedNode===null){lockedNode=node;document.querySelectorAll('.nodeName').forEach(e=>e.textContent='('+nid+')');}
-  if(node!==lockedNode){log(node+'/status','','node อื่น (ไม่แสดงบนแดชบอร์ด) · '+msg);return;}
+  if(node!==lockedNode){log(node,'','(node อื่น ไม่แสดง) '+msg);return;}
 
-  lastStatus=Date.now();
-  trackSeq(seq);
+  lastStatus=Date.now();sdot(0,'ok');
+  trackSeq(seq,node);
   if(seq===null)tile('t-seq',null,0,'');
   tile('t-snd',snd,1);
   $('sndBar').style.width=snd===null?'0':clamp((snd+80)/80*100,0,100)+'%';
   $('sndNow').textContent=snd===null?NA:snd.toFixed(1);$('sndNow').className=snd===null?'na':'';
   tile('t-temp',temp,1);
   const inMosq=peak!==null&&peak>=350&&peak<=800;
-  tile('t-peak',peak===null?null:Math.round(peak),0,inMosq?'✓ อยู่ในช่วงเสียงปีกยุง':(peak!==null?'นอกช่วงยุง (350–800 Hz)':''));
+  tile('t-peak',peak===null?null:Math.round(peak),0,inMosq?'✓ ในช่วงเสียงยุง':(peak!==null?'นอกช่วงยุง':''));
   $('t-peak').querySelector('.sub').classList.toggle('hit',inMosq);
   tile('t-mosq',r===null?null:r*100,0);
   $('mosqBar').style.width=r===null?'0':(r*100)+'%';
 
-  // gauge: mosq_ratio when the firmware sends it, otherwise the sound level
-  if(hasR){
-    $('gTitle').textContent='โอกาสเป็นเสียงยุง';$('gMin').textContent='0%';$('gMax').textContent='100%';
-    if(r!==null)gauge(r*100,Math.round(r*100)+'%','mosq_ratio');else gauge(null,NA,'mosq_ratio','na');
-    $('gSub').textContent=peak!==null?'peak '+Math.round(peak)+' Hz · '+(inMosq?'อยู่ในช่วงยุง':'นอกช่วงยุง'):'สัดส่วนพลังงานเสียงในช่วง 350–800 Hz';
-  }else{
-    $('gTitle').textContent='ระดับเสียง';$('gMin').textContent='−80';$('gMax').textContent='0 dBFS';
-    if(snd!==null)gauge((snd+80)/80*100,snd.toFixed(1),'dBFS');else gauge(null,NA,'dBFS','na');
-    $('gSub').textContent='firmware นี้ยังไม่ส่ง mosq_ratio';
-  }
+  gauge(r);
+  $('gSub').textContent=r===null?'สัดส่วนพลังงานเสียงในช่วง 350–800 Hz':(peak!==null?'peak '+Math.round(peak)+' Hz · '+(inMosq?'อยู่ในช่วงยุง':'นอกช่วงยุง'):'ช่วง 350–800 Hz');
 
   const lbl=timeStr(new Date());
   push(cSnd,lbl,[snd===null?null:clamp(snd,-80,0)],SND_POINTS);cSnd.update();
@@ -652,18 +715,18 @@ function onStatus(node,d){
   $('eSpec').style.display=cSpec.data.datasets[0].data.some(v=>v)?'none':'';
   $('peakTxt').textContent=peak!==null?'peak '+Math.round(peak)+' Hz':'peak –';
 
-  log(node+'/status','',msg);
+  log(node,'',msg);
 }
 function onEvent(node,d){
   const ev=str(d.event,40);
-  if(lockedNode!==null&&node!==lockedNode){log(node+'/event','ev','node อื่น · '+(ev==='detect'?'ตรวจพบยุง':'event: '+(ev||'ไม่ระบุ')));return;}
+  if(lockedNode!==null&&node!==lockedNode){log(node,'ev','(node อื่น ไม่แสดง) '+(ev==='detect'?'ตรวจพบยุง':'event '+(ev||'ไม่ระบุ')));return;}
   if(ev==='detect'){
     const c=num(d.confidence,0,1);
-    det++;tile('t-det',det,0,'ล่าสุด '+timeStr(new Date())+(c!==null?' · conf '+Math.round(c*100)+'%':''));
+    det++;tile('t-det',det,0,'ล่าสุด '+timeStr(new Date())+(c!==null?' · '+Math.round(c*100)+'%':''));
     addRecent(node,c);
     toast('ตรวจพบยุง!'+(c!==null?' confidence '+Math.round(c*100)+'%':''));
-    log(node+'/event','ev','ตรวจพบยุง'+(c!==null?' · confidence '+Math.round(c*100)+'%':''));
-  }else log(node+'/event','ev','event: '+(ev||'ไม่ระบุ'));
+    log(node,'ev','ตรวจพบยุง'+(c!==null?' · conf '+Math.round(c*100)+'%':''));
+  }else log(node,'ev','event '+(ev||'ไม่ระบุ'));
 }
 function onEnv(d){
   lastEnv=Date.now();
@@ -673,32 +736,39 @@ function onEnv(d){
   tile('t-co2',co2,0);tile('t-rt',t,1);tile('t-rh',rh,0);tile('t-lux',lux,0);
   tile('t-pres',pres===null?null:label(pres));
   roomTemp=t;
-  log('gateway/env','env','CO₂ '+f1(co2,0,' ppm')+' · '+f1(t,1,' °C')+' · RH '+f1(rh,0,'%')+' · '+f1(lux,0,' lux')+' · '+(pres===null?'คน: '+NA:pres));
+  const parts=[],miss=[];
+  co2===null?miss.push('CO₂'):parts.push('CO₂ '+co2.toFixed(0)+' ppm');
+  t===null?miss.push('°C'):parts.push(t.toFixed(1)+' °C');
+  rh===null?miss.push('RH'):parts.push('RH '+rh.toFixed(0)+'%');
+  lux===null?miss.push('lux'):parts.push('lux '+lux.toFixed(0));
+  pres===null?miss.push('คน'):parts.push(pres);
+  log('gateway','env','env · '+parts.concat(miss.length?[NA+': '+miss.join(', ')]:[]).join(' · '));
 }
 function setGw(on){
-  $('pGw').textContent='Gateway '+(on?'ออนไลน์':'ออฟไลน์');$('pGw').className='pill '+(on?'on':'off');
-  log('gateway/online',on?'on':'off',on?'Gateway ออนไลน์':'Gateway ออฟไลน์ (LWT)');
+  $('pGw').textContent='Gateway '+(on?'ออนไลน์':'ออฟไลน์');$('pGw').className='pill '+(on?'on':'off');sdot(1,on?'ok':'bad');
+  log('gateway',on?'on':'off',on?'online (LWT)':'offline (LWT)');
 }
-function gwUnknown(){$('pGw').textContent='Gateway ?';$('pGw').className='pill';}   // LWT state unknown without a broker
+function gwUnknown(){$('pGw').textContent='Gateway ?';$('pGw').className='pill';sdot(1,'');}   // LWT state unknown without a broker
 
 /* ---------- MQTT ---------- */
 ['host','port','user'].forEach(k=>{try{const v=localStorage.getItem('mt_'+k);if(v)$(k).value=v;}catch(e){}});
 let client=null;
-function setMqtt(cls,txt){$('pMqtt').className='pill '+cls;$('pMqtt').textContent=txt;}
+function setMqtt(cls,txt){$('pMqtt').className='pill '+cls;$('pMqtt').textContent=txt;sdot(2,cls==='on'?'ok':cls==='wait'?'wait':'bad');}
 function onMessage(topic,buf){
   lastAny=Date.now();
-  const parts=String(topic).split('/'),node=(parts[1]||'?').slice(0,32),short=parts.slice(1).join('/').slice(0,48);
+  const parts=String(topic).split('/'),node=(parts[1]||'?').slice(0,32),short=parts.slice(1).join('/').slice(0,32);
+  flowPulse(parts[1]==='gateway'?1:0);
   const len=buf&&buf.length!==undefined?buf.length:0;
   if(len>MAX_BYTES){log(short,'err','ข้อความใหญ่เกิน 4 KB ('+len+' bytes) ไม่ประมวลผล');return;}
   const s=buf.toString();
   if(s.length>MAX_BYTES){log(short,'err','ข้อความใหญ่เกิน 4 KB ไม่ประมวลผล');return;}
   if(topic==='moztrap/gateway/online'){setGw(s.trim()==='1');return;}
-  let d;try{d=JSON.parse(s);}catch(e){log(short,'err','ข้อความไม่ใช่ JSON ที่ถูกต้อง ('+s.length+' bytes)');return;}
+  let d;try{d=JSON.parse(s);}catch(e){log(short,'err','ไม่ใช่ JSON ที่ถูกต้อง ('+s.length+' bytes)');return;}
   if(!d||typeof d!=='object'||Array.isArray(d)){log(short,'err','ข้อมูลผิดรูปแบบ');return;}
   if(topic==='moztrap/gateway/env')onEnv(d);
   else if(parts.length===3&&parts[2]==='status')onStatus(node,d);
   else if(parts.length===3&&parts[2]==='event')onEvent(node,d);
-  else log(short,'','ได้รับข้อความ '+s.length+' bytes (topic ที่ไม่รู้จัก)');
+  else log(short,'','ข้อความ '+s.length+' bytes (topic ที่ไม่รู้จัก)');
 }
 $('f').addEventListener('submit',e=>{
   e.preventDefault();
@@ -706,16 +776,17 @@ $('f').addEventListener('submit',e=>{
   if(client)client.end(true);
   setMqtt('wait','MQTT กำลังเชื่อม…');gwUnknown();
   client=mqtt.connect(`wss://${$('host').value.trim()}:${$('port').value.trim()}/mqtt`,{username:$('user').value.trim(),password:$('pass').value,reconnectPeriod:3000,connectTimeout:10000});
-  client.on('connect',()=>{setMqtt('on','MQTT เชื่อมแล้ว');$('conn').open=false;client.subscribe('moztrap/#');log('mqtt','on','เชื่อมต่อ broker แล้ว · subscribe moztrap/#');});
+  client.on('connect',()=>{setMqtt('on','MQTT เชื่อมแล้ว');setConn(false);client.subscribe('moztrap/#');log('mqtt','on','เชื่อมต่อ broker แล้ว · subscribe moztrap/#');});
   client.on('reconnect',()=>setMqtt('wait','MQTT กำลังเชื่อมใหม่…'));
   client.on('close',()=>{gwUnknown();if(!client.connected&&$('pMqtt').classList.contains('on'))setMqtt('off','MQTT หลุด');});
   client.on('offline',()=>{gwUnknown();setMqtt('off','MQTT หลุด');});
-  client.on('error',err=>{gwUnknown();setMqtt('off','MQTT error');$('conn').open=true;log('mqtt','err','เชื่อมต่อไม่สำเร็จ: '+String(err&&err.message||'error').slice(0,120));});
+  client.on('error',err=>{gwUnknown();setMqtt('off','MQTT error');setConn(true);log('mqtt','err','เชื่อมต่อไม่สำเร็จ: '+String(err&&err.message||'error').slice(0,120));});
   client.on('message',(topic,buf)=>{
     try{onMessage(topic,buf);}
-    catch(err){try{log(String(topic).split('/').slice(1).join('/').slice(0,48),'err','ข้อมูลผิดรูปแบบ');}catch(e){}}
+    catch(err){try{log(String(topic).split('/').slice(1).join('/').slice(0,32),'err','ข้อมูลผิดรูปแบบ');}catch(e){}}
   });
 });
+setConn(true);   // not connected yet: settings open
 applyTheme();
 </script>
 </body>
