@@ -1,0 +1,55 @@
+/* MozTrap dashboard - breakpoints (must load last) */
+/* ---------- responsive ---------- */
+@media (max-width:1360px){
+  .tiles.node{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:1250px){
+  .row.charts{grid-template-columns:minmax(0,1fr) 260px}
+  .row.charts>.sndcard{grid-column:1/-1}
+  .tiles.gw{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fl small{display:none}
+}
+@media (max-width:1050px){
+  .row.misc{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .side{position:sticky;top:0;z-index:10;height:auto;overflow:visible;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 16px;border-right:0;border-bottom:1px solid var(--line)}
+  .logo{font-size:18px;padding:0;margin-right:auto}
+  .logo .mark{width:32px;height:32px}
+  .btn.navtoggle{display:inline-flex}
+  .side h4,.sidecard{display:none}
+  nav{display:none;flex-basis:100%;padding-top:8px}
+  .side.open nav{display:flex}
+  main{padding:16px 16px 40px}
+  section{scroll-margin-top:70px}
+}
+@media (max-width:640px){
+  /* flow bar goes vertical */
+  .flow{flex-direction:column;align-items:stretch}
+  .fnode{border-radius:14px}
+  .fl small{display:block}
+  .flink{height:30px;min-width:0;flex:none}
+  .flink .line{left:23px;right:auto;top:3px;bottom:10px;width:2px;height:auto;margin:0;background:repeating-linear-gradient(180deg,var(--muted) 0 5px,transparent 5px 9px)}
+  .flink .line::after{right:auto;left:-5px;top:auto;bottom:-10px;border:6px solid transparent;border-top:8px solid var(--muted);border-bottom:0}
+  .flink.hot .line::after{border-top-color:var(--accent-line);border-left-color:transparent}
+  .flink .proto{left:40px;right:auto;top:50%;transform:translateY(-50%);text-align:left}
+  .fdot{left:24px;top:4px;margin:0 0 0 -6px;animation-name:travelY}
+}
+@media (max-width:700px){
+  .row.charts{grid-template-columns:minmax(0,1fr)}
+  .tiles.node,.tiles.gw{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{padding:16px}
+  .flowcard{padding:12px 14px}
+  .tablewrap{margin:0 -16px -16px}
+  th:first-child,td:first-child{padding-left:16px} th:last-child,td:last-child{padding-right:16px}
+  .tile .v{font-size:24px}
+  .chartbox.snd{height:240px} .chartbox{height:220px}
+  .title h1{font-size:21px}
+  thead{display:none}
+  table,tbody{display:block}
+  tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:7px 16px;border-bottom:1px solid var(--grid);align-items:center}
+  td{display:block;padding:0!important;border:0}
+  td.m{grid-column:1/-1}
+  tr.none{display:block} tr.none td{padding:24px 0!important}
+}
