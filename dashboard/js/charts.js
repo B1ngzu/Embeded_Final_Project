@@ -19,7 +19,7 @@ const mosqZone={id:'mosqZone',beforeDatasetsDraw(c){
   const x0=xs.getPixelForValue(2)-w,x1=xs.getPixelForValue(4)+w;
   ctx.save();ctx.fillStyle=rgba(C.line,.10);ctx.fillRect(x0,top,x1-x0,bottom-top);
   ctx.fillStyle=C.ink;ctx.font='600 11px '+FONT;ctx.textAlign='center';ctx.textBaseline='top';
-  ctx.fillText('ช่วงยุง',(x0+x1)/2,top+4);ctx.restore();}};
+  ctx.fillText('Mosquito range',(x0+x1)/2,top+4);ctx.restore();}};
 const baseOpts=()=>({responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
   plugins:{legend:{display:false},tooltip:{displayColors:false,padding:10,cornerRadius:10,borderWidth:1,titleFont:{weight:'500'},bodyFont:{weight:'600',size:13}}},
   scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,maxRotation:0,autoSkipPadding:16}},y:{grid:{}}}});
@@ -34,11 +34,11 @@ const cSpec=new Chart($('cSpec'),{type:'bar',data:{labels:BANDS,datasets:[{data:
   plugins:[mosqZone],
   options:(o=>{o.interaction={mode:'nearest',intersect:false,axis:'x'};o.scales.y.min=-100;o.scales.y.max=0;o.scales.y.ticks={stepSize:25};
     o.scales.x.ticks={maxRotation:0,autoSkip:false,font:{size:10}};
-    o.plugins.tooltip.callbacks={title:c=>BANDS[c[0].dataIndex].join('–')+' Hz',label:c=>{const r=c.raw;return r?r[1].toFixed(0)+' dB'+(MOSQ_BAND[c.dataIndex]?' · ช่วงยุง':''):'';}};return o;})(baseOpts())});
+    o.plugins.tooltip.callbacks={title:c=>BANDS[c[0].dataIndex].join('–')+' Hz',label:c=>{const r=c.raw;return r?r[1].toFixed(0)+' dB'+(MOSQ_BAND[c.dataIndex]?' · mosquito range':''):'';}};return o;})(baseOpts())});
 
 const cTemp=new Chart($('cTemp'),{type:'line',data:{labels:[],datasets:[
     {label:'Node',data:[],borderWidth:2.5,pointRadius:0,pointHoverRadius:6,pointHoverBorderWidth:3,tension:.4,cubicInterpolationMode:'monotone',spanGaps:true},
-    {label:'ห้อง',data:[],borderWidth:2,borderDash:[6,5],pointRadius:0,pointHoverRadius:6,pointHoverBorderWidth:3,tension:.4,cubicInterpolationMode:'monotone',spanGaps:false}]},
+    {label:'Room',data:[],borderWidth:2,borderDash:[6,5],pointRadius:0,pointHoverRadius:6,pointHoverBorderWidth:3,tension:.4,cubicInterpolationMode:'monotone',spanGaps:false}]},
   plugins:[crosshair],
   options:(o=>{o.plugins.tooltip.displayColors=true;o.plugins.tooltip.callbacks={label:c=>c.dataset.label+': '+(c.parsed.y==null?NA:c.parsed.y.toFixed(1)+' °C')};return o;})(baseOpts())});
 

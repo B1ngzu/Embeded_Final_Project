@@ -5,9 +5,9 @@ const MOSQ_BAND=[false,false,true,true,true,false,false,false];
 const SND_POINTS=30, TEMP_POINTS=300;   // 30×2 s = 60 s of sound, 300 points ≈ 10 min of temperature
 const SOUND_THRESHOLD_DBFS=-30;         // dashed reference line on the sound chart (dBFS); change here to move it
 const MAX_BYTES=4096, NODE_STALE=10000, ENV_STALE=15000;
-const NA='ยังไม่ต่อ', WAIT_FFT='รอข้อมูล FFT';
+const NA='Not connected', WAIT_FFT='Waiting for FFT data';
 const FONT='"IBM Plex Sans Thai","IBM Plex Sans Thai Looped",system-ui,sans-serif';
-const timeStr=d=>d.toLocaleTimeString('th-TH',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const timeStr=d=>d.toLocaleTimeString('en-GB',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const isNum=v=>typeof v==='number'&&isFinite(v);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);

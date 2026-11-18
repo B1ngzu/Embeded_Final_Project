@@ -13,12 +13,12 @@ function setConn(open){$('conn').hidden=!open;$('cfgBtn').setAttribute('aria-exp
 $('cfgBtn').onclick=()=>setConn($('conn').hidden);
 
 /* ---------- theme ---------- */
-const THEMES=['auto','light','dark'], THEME_TH={auto:'อัตโนมัติ',light:'สว่าง',dark:'มืด'};
+const THEMES=['auto','light','dark'], THEME_TH={auto:'Auto',light:'Light',dark:'Dark'};
 let theme='auto';try{theme=localStorage.getItem('mt_theme')||'auto';}catch(e){}
 if(!THEMES.includes(theme))theme='auto';
 function applyTheme(){
   if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme);
-  $('themeTxt').textContent='ธีม: '+THEME_TH[theme];recolor();
+  $('themeTxt').textContent='Theme: '+THEME_TH[theme];recolor();
 }
 $('theme').onclick=()=>{theme=THEMES[(THEMES.indexOf(theme)+1)%3];try{localStorage.setItem('mt_theme',theme);}catch(e){}applyTheme();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>recolor());

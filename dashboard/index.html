@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -40,7 +40,7 @@
 <div class="app">
 <aside class="side" id="side">
   <a class="logo" href="#overview"><span class="mark"><svg class="i"><use href="#i-logo"/></svg></span>MozTrap</a>
-  <button class="btn navtoggle" id="navtoggle" type="button" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-menu"/></svg>เมนู</button>
+  <button class="btn navtoggle" id="navtoggle" type="button" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-menu"/></svg>Menu</button>
   <h4>Dashboard</h4>
   <nav id="nav">
     <a href="#overview" class="active"><svg class="i"><use href="#i-grid"/></svg>Overview</a>
@@ -49,34 +49,34 @@
     <a href="#gateway"><svg class="i"><use href="#i-router"/></svg>Gateway</a>
     <a href="#eventlog"><svg class="i"><use href="#i-list"/></svg>Event log</a>
   </nav>
-  <div class="sidecard"><b>กับดักยุงอัจฉริยะ</b>ฟังเสียงปีกยุงช่วง 350–800 Hz ด้วย INMP441 แล้วส่งผ่าน ESP-NOW และ MQTT/TLS มาแสดงบนหน้านี้แบบ real-time</div>
+  <div class="sidecard"><b>Smart mosquito trap</b>Listens for mosquito wingbeats (350–800 Hz) with an INMP441 mic and sends the data over ESP-NOW and MQTT/TLS to this page in real time.</div>
 </aside>
 
 <main>
 <section id="overview">
   <div class="top">
-    <div class="title"><h1>ภาพรวมกับดักยุง</h1><p>ข้อมูล real-time จาก sensor node และ gateway ผ่าน MQTT</p></div>
+    <div class="title"><h1>Mosquito Trap Overview</h1><p>Live data from the sensor node and gateway via MQTT</p></div>
     <div class="status">
-      <span id="pMqtt" class="pill">MQTT ยังไม่เชื่อม</span>
+      <span id="pMqtt" class="pill">MQTT not connected</span>
       <span id="pGw" class="pill">Gateway ?</span>
-      <span class="seen">ข้อมูลล่าสุด: <b id="seen">รอข้อมูล</b></span>
-      <button id="cfgBtn" class="btn" type="button" aria-expanded="true" aria-controls="conn">⚙ ตั้งค่า</button>
-      <button id="theme" class="btn" type="button" title="สลับธีม"><svg class="i"><use href="#i-moon"/></svg><span id="themeTxt">ธีม: อัตโนมัติ</span></button>
+      <span class="seen">Last data: <b id="seen">Waiting for data</b></span>
+      <button id="cfgBtn" class="btn" type="button" aria-expanded="true" aria-controls="conn">⚙ Settings</button>
+      <button id="theme" class="btn" type="button" title="Switch theme"><svg class="i"><use href="#i-moon"/></svg><span id="themeTxt">Theme: Auto</span></button>
     </div>
   </div>
 
   <div class="card conn" id="conn">
-    <h3>การเชื่อมต่อ MQTT (WSS)</h3>
+    <h3>MQTT connection (WSS)</h3>
     <form id="f">
       <label class="host">Host<input id="host" placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com" required autocomplete="off"></label>
       <label class="port">WSS port<input id="port" value="8084" inputmode="numeric"></label>
       <label>Username<input id="user" required autocomplete="username"></label>
       <label>Password<input id="pass" type="password" required autocomplete="current-password"></label>
-      <button class="go">เชื่อมต่อ</button>
+      <button class="go">Connect</button>
     </form>
   </div>
 
-  <div class="card flowcard" aria-label="เส้นทางข้อมูล">
+  <div class="card flowcard" aria-label="Data path">
     <div class="flow" id="flow">
       <div class="fnode" id="fn-0"><span class="badge b-lime"><svg class="i"><use href="#i-chip"/></svg><i class="sdot" id="sd-0"></i></span><span class="fl"><b>Node</b><small>ESP32 · INMP441</small></span></div>
       <div class="flink" id="fl-0"><span class="proto">ESP-NOW</span><span class="line"></span></div>
@@ -84,29 +84,29 @@
       <div class="flink" id="fl-1"><span class="proto">MQTT/TLS</span><span class="line"></span></div>
       <div class="fnode" id="fn-2"><span class="badge b-violet"><svg class="i"><use href="#i-server"/></svg><i class="sdot" id="sd-2"></i></span><span class="fl"><b>EMQX</b><small>MQTT broker</small></span></div>
       <div class="flink" id="fl-2"><span class="proto">WSS</span><span class="line"></span></div>
-      <div class="fnode" id="fn-3"><span class="badge b-slate"><svg class="i"><use href="#i-web"/></svg><i class="sdot ok" id="sd-3"></i></span><span class="fl"><b>Web</b><small>dashboard นี้</small></span></div>
+      <div class="fnode" id="fn-3"><span class="badge b-slate"><svg class="i"><use href="#i-web"/></svg><i class="sdot ok" id="sd-3"></i></span><span class="fl"><b>Web</b><small>this dashboard</small></span></div>
     </div>
   </div>
 </section>
 
 <section id="node">
   <div class="card stack">
-    <div class="chead"><h2 class="grow">Sensor node <span class="nodeName">(trap-01)</span></h2><span class="fresh" id="nodeSeen">รอข้อมูลจาก node…</span></div>
+    <div class="chead"><h2 class="grow">Sensor node <span class="nodeName">(trap-01)</span></h2><span class="fresh" id="nodeSeen">Waiting for node data…</span></div>
     <div class="tiles node">
-      <div class="tile hero pending" id="t-snd"><div class="th"><span class="badge b-lime"><svg class="i"><use href="#i-wave"/></svg></span><span class="k">เสียง (INMP441)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">dBFS</span></div><div class="meter"><i id="sndBar"></i></div></div>
-      <div class="tile pending" id="t-peak"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-pulse"/></svg></span><span class="k">ความถี่เด่น</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">Hz</span></div><span class="sub"></span></div>
-      <div class="tile pending" id="t-temp"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">อุณหภูมิ (DS18B20)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">°C</span></div><span class="sub"></span></div>
-      <div class="tile pending" id="t-seq"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-hash"/></svg></span><span class="k">seq ล่าสุด</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span></div><span class="sub"></span></div>
+      <div class="tile hero pending" id="t-snd"><div class="th"><span class="badge b-lime"><svg class="i"><use href="#i-wave"/></svg></span><span class="k">Sound (INMP441)</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">dBFS</span></div><div class="meter"><i id="sndBar"></i></div></div>
+      <div class="tile pending" id="t-peak"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-pulse"/></svg></span><span class="k">Main frequency</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">Hz</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="t-temp"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">Temperature (DS18B20)</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">°C</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="t-seq"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-hash"/></svg></span><span class="k">Latest seq</span></div>
+        <div class="vr"><span class="v">Waiting for data</span></div><span class="sub"></span></div>
       <div class="tile pending" id="t-loss"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-signal"/></svg></span><span class="k">Packet loss</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><span class="sub"></span></div>
-      <div class="tile" id="t-det"><div class="th"><span class="badge b-red"><svg class="i"><use href="#i-bug"/></svg></span><span class="k">ยุงที่ตรวจพบ</span></div>
-        <div class="vr"><span class="v">0</span><span class="u">ตัว</span></div><span class="sub">ตั้งแต่เปิดหน้านี้</span></div>
-      <div class="tile pending" id="t-mosq"><div class="th"><span class="badge b-pink"><svg class="i"><use href="#i-target"/></svg></span><span class="k">พลังงานช่วงยุง</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><div class="meter mq"><i id="mosqBar"></i></div></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">%</span></div><span class="sub"></span></div>
+      <div class="tile" id="t-det"><div class="th"><span class="badge b-red"><svg class="i"><use href="#i-bug"/></svg></span><span class="k">Mosquitoes detected</span></div>
+        <div class="vr"><span class="v">0</span></div><span class="sub">since page opened</span></div>
+      <div class="tile pending" id="t-mosq"><div class="th"><span class="badge b-pink"><svg class="i"><use href="#i-target"/></svg></span><span class="k">Mosquito band</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">%</span></div><div class="meter mq"><i id="mosqBar"></i></div></div>
     </div>
   </div>
 </section>
@@ -114,20 +114,20 @@
 <section id="spectrum">
   <div class="row charts">
     <div class="card sndcard">
-      <div class="chead"><h3 class="grow">ระดับเสียง real-time <span class="nodeName">(trap-01)</span></h3>
+      <div class="chead"><h3 class="grow">Live sound level <span class="nodeName">(trap-01)</span></h3>
         <div class="live"><b id="sndNow">–</b><span>dBFS</span></div>
-        <p class="hint">dBFS จาก node ทุก ~2 วินาที · 60 วิล่าสุด</p></div>
-      <div class="chartbox snd"><canvas id="cSnd"></canvas><div class="empty" id="eSnd"><span>รอข้อมูลเสียงจาก node…</span></div></div>
-      <div class="legend"><span><i style="background:var(--accent-line)"></i>ระดับเสียง dBFS</span><span><i class="dash" style="color:var(--thr)"></i>threshold <span id="thrTxt"></span> dBFS</span></div>
+        <p class="hint">dBFS from the node every ~2 s · last 60 s</p></div>
+      <div class="chartbox snd"><canvas id="cSnd"></canvas><div class="empty" id="eSnd"><span>Waiting for sound data…</span></div></div>
+      <div class="legend"><span><i style="background:var(--accent-line)"></i>Sound level (dBFS)</span><span><i class="dash" style="color:var(--thr)"></i>threshold <span id="thrTxt"></span> dBFS</span></div>
     </div>
     <div class="card">
       <div class="chead"><h3 class="grow">Spectrum (8 bands)</h3><span class="fresh" id="peakTxt">peak –</span>
-        <p class="hint">พลังงานแต่ละช่วงความถี่ (dB)</p></div>
-      <div class="chartbox"><canvas id="cSpec"></canvas><div class="empty" id="eSpec"><span>รอข้อมูล FFT</span></div></div>
-      <div class="legend"><span><i style="background:var(--accent-line)"></i>ช่วงปีกยุง 350–800 Hz</span><span><i style="background:var(--band)"></i>ช่วงอื่น</span></div>
+        <p class="hint">Energy per frequency band (dB)</p></div>
+      <div class="chartbox"><canvas id="cSpec"></canvas><div class="empty" id="eSpec"><span>Waiting for FFT data</span></div></div>
+      <div class="legend"><span><i style="background:var(--accent-line)"></i>Mosquito wingbeat 350–800 Hz</span><span><i style="background:var(--band)"></i>Other bands</span></div>
     </div>
     <div class="card gauge">
-      <div class="chead"><h3 class="grow">โอกาสเป็นเสียงยุง</h3></div>
+      <div class="chead"><h3 class="grow">Mosquito likelihood</h3></div>
       <div class="gwrap">
         <svg viewBox="0 0 240 132" aria-hidden="true">
           <defs><linearGradient id="gg" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="220" y2="0">
@@ -135,52 +135,52 @@
           <path class="g-bg" d="M20 120 A100 100 0 0 1 220 120" pathLength="100"/>
           <path class="g-fg" id="gArc" d="M20 120 A100 100 0 0 1 220 120" pathLength="100" stroke-dasharray="0 200" style="opacity:0"/>
         </svg>
-        <div class="gtxt"><div class="gv pending" id="gVal">รอข้อมูล FFT</div><div class="gl">mosq_ratio</div></div>
+        <div class="gtxt"><div class="gv pending" id="gVal">Waiting for FFT data</div><div class="gl">mosq_ratio</div></div>
       </div>
       <div class="gends"><span>0%</span><span>100%</span></div>
-      <div class="gsub" id="gSub">สัดส่วนพลังงานเสียงในช่วง 350–800 Hz</div>
+      <div class="gsub" id="gSub">Share of sound energy in 350–800 Hz</div>
     </div>
   </div>
 </section>
 
 <section id="gateway">
   <div class="card stack">
-    <div class="chead"><h2 class="grow">Gateway</h2><span class="fresh" id="gwSeen">รอข้อมูลจาก gateway…</span></div>
+    <div class="chead"><h2 class="grow">Gateway</h2><span class="fresh" id="gwSeen">Waiting for gateway data…</span></div>
     <div class="tiles gw">
       <div class="tile pending" id="t-co2"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-cloud"/></svg></span><span class="k">CO₂ (SCD40)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">ppm</span></div></div>
-      <div class="tile pending" id="t-rt"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">อุณหภูมิห้อง (SCD40)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">°C</span></div></div>
-      <div class="tile pending" id="t-rh"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-drop"/></svg></span><span class="k">ความชื้น (SCD40)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%RH</span></div></div>
-      <div class="tile pending" id="t-lux"><div class="th"><span class="badge b-yellow"><svg class="i"><use href="#i-sun"/></svg></span><span class="k">แสง (BH1750)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">lux</span></div></div>
-      <div class="tile pending" id="t-pres"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-user"/></svg></span><span class="k">มีคน (LD2410C)</span></div>
-        <div class="vr"><span class="v">รอข้อมูล</span></div></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">ppm</span></div></div>
+      <div class="tile pending" id="t-rt"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">Room temperature (SCD40)</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">°C</span></div></div>
+      <div class="tile pending" id="t-rh"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-drop"/></svg></span><span class="k">Humidity (SCD40)</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">%RH</span></div></div>
+      <div class="tile pending" id="t-lux"><div class="th"><span class="badge b-yellow"><svg class="i"><use href="#i-sun"/></svg></span><span class="k">Light (BH1750)</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">lux</span></div></div>
+      <div class="tile pending" id="t-pres"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-user"/></svg></span><span class="k">Presence (LD2410C)</span></div>
+        <div class="vr"><span class="v">Waiting for data</span></div></div>
     </div>
   </div>
   <div class="row misc">
     <div class="card">
-      <div class="chead"><h3 class="grow">อุณหภูมิ</h3><p class="hint">°C · 10 นาทีล่าสุด</p></div>
-      <div class="chartbox"><canvas id="cTemp"></canvas><div class="empty" id="eTemp"><span>ยังไม่มีข้อมูลอุณหภูมิ</span></div></div>
-      <div class="legend"><span><i style="background:var(--accent-line)"></i>Node (DS18B20)</span><span><i class="dash" style="color:var(--temp2)"></i>ห้อง (gateway SCD40)</span></div>
+      <div class="chead"><h3 class="grow">Temperature</h3><p class="hint">°C · last 10 min</p></div>
+      <div class="chartbox"><canvas id="cTemp"></canvas><div class="empty" id="eTemp"><span>No temperature data yet</span></div></div>
+      <div class="legend"><span><i style="background:var(--accent-line)"></i>Node (DS18B20)</span><span><i class="dash" style="color:var(--temp2)"></i>Room (gateway SCD40)</span></div>
     </div>
     <div class="card">
-      <div class="chead"><h3 class="grow">ตรวจพบยุงล่าสุด</h3><p class="hint">detect event จาก node · ใหม่สุดอยู่บน</p></div>
+      <div class="chead"><h3 class="grow">Recent detections</h3><p class="hint">Detect events from the node · newest first</p></div>
       <ul class="recent" id="recent"></ul>
-      <div class="emptystate" id="recentEmpty"><span class="badge"><svg class="i"><use href="#i-bug"/></svg></span>ยังไม่พบยุงตั้งแต่เปิดหน้านี้</div>
+      <div class="emptystate" id="recentEmpty"><span class="badge"><svg class="i"><use href="#i-bug"/></svg></span>No mosquitoes detected since page opened</div>
     </div>
   </div>
 </section>
 
 <section id="eventlog">
   <div class="card">
-    <div class="chead"><h3 class="grow">Event log</h3><span class="fresh" id="logCount">0 รายการ</span><p class="hint">ข้อความล่าสุดอยู่บนสุด · เก็บ 80 รายการ</p></div>
+    <div class="chead"><h3 class="grow">Event log</h3><span class="fresh" id="logCount">0 entries</span><p class="hint">Newest first · keeps 80 entries</p></div>
     <div class="tablewrap">
       <table>
         <colgroup><col class="c1"><col class="c2"><col></colgroup>
-        <thead><tr><th>เวลา</th><th>ที่มา</th><th>รายละเอียด</th></tr></thead>
-        <tbody id="log"><tr class="none"><td colspan="3">ยังไม่มีข้อความ</td></tr></tbody>
+        <thead><tr><th>Time</th><th>Source</th><th>Details</th></tr></thead>
+        <tbody id="log"><tr class="none"><td colspan="3">No messages yet</td></tr></tbody>
       </table>
     </div>
   </div>
