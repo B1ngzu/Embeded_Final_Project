@@ -3,16 +3,16 @@
 คำสั่งทั้งหมดรันจากโฟลเดอร์โปรเจกต์:
 
 ```bash
-cd ~/Desktop/EMBED/Embed_finalproject
+cd ~/Documents/01_Uni/EMBED/Embed_finalproject
 ```
 
 ## 0. ข้อมูลอ้างอิง
 
-| | บอร์ด A = Node | บอร์ด B = Gateway |
-|---|---|---|
-| MAC | `d8:85:ac:d5:07:5c` | `d8:85:ac:d4:ea:30` |
+|                               | บอร์ด A = Node                     | บอร์ด B = Gateway                |
+| ----------------------------- | --------------------------------------- | ------------------------------------- |
+| MAC                           | `d8:85:ac:d5:07:5c`                   | `d8:85:ac:d4:ea:30`                 |
 | ช่องที่เห็น Serial | **COM** (`/dev/cu.usbserial-*`) | **USB** (`/dev/cu.usbmodem*`) |
-| FQBN ที่ flash ไว้ | `...,CDCOnBoot=default` | `...,CDCOnBoot=cdc` |
+| FQBN ที่ flash ไว้      | `...,CDCOnBoot=default`               | `...,CDCOnBoot=cdc`                 |
 
 - FQBN เต็ม: `esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=<cdc|default>`
   - เสียบช่อง USB ใช้ `cdc` / เสียบช่อง COM ใช้ `default` (ถ้าใช้ผิด จะไม่เห็น Serial แต่บอร์ดยังทำงาน)
@@ -57,6 +57,7 @@ tools/bin/arduino-cli compile --fqbn $FQBN_COM -u -p /dev/cu.usbserial-A5069RR4 
 ```
 
 - [ ] ขึ้น `Hard resetting via RTS pin...` = flash สำเร็จ
+
 - linker error แปลกๆ (`undefined reference to Print::...`) → เติม `--clean`
 - upload ไม่ติดทางช่อง USB → กด **BOOT ค้าง → กด RST → ปล่อย BOOT** แล้ว upload ใหม่ เสร็จแล้วกด RST
 
@@ -76,12 +77,12 @@ pub moztrap/trap-01/status {...}         ← ทุกครั้งที่ n
 - [ ] `pub moztrap/trap-01/status` (ถ้า node เปิดอยู่)
 - [ ] จด **Wi-Fi channel** ไว้ (ถ้าเปลี่ยน node จะหาเอง แต่ใส่ใน `node/secrets.h` จะเร็วกว่า)
 
-| อาการ | สาเหตุ / แก้ |
-|---|---|
-| `Wi-Fi connecting.....` ไม่จบ | hotspot ปิด / เป็น 5 GHz / ชื่อหรือรหัสใน `gateway/secrets.h` ผิด |
-| `MQTT ... failed rc=-2` | เน็ต hotspot ไม่ออก / host ผิด |
-| `failed rc=4` หรือ `rc=5` | user/รหัส EMQX ผิด |
-| `NOT FOUND` | ยังไม่ต่อ sensor หรือสาย I2C (SDA=15, SCL=16) ผิด → ค่าเป็น `null` |
+| อาการ                           | สาเหตุ / แก้                                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `Wi-Fi connecting.....` ไม่จบ | hotspot ปิด / เป็น 5 GHz / ชื่อหรือรหัสใน `gateway/secrets.h` ผิด     |
+| `MQTT ... failed rc=-2`            | เน็ต hotspot ไม่ออก / host ผิด                                                     |
+| `failed rc=4` หรือ `rc=5`    | user/รหัส EMQX ผิด                                                                       |
+| `NOT FOUND`                        | ยังไม่ต่อ sensor หรือสาย I2C (SDA=15, SCL=16) ผิด → ค่าเป็น `null` |
 
 ## 5. Node (บอร์ด A) ต้องเห็นใน Serial
 
@@ -97,14 +98,14 @@ seq 20  temp 28.5 C  sound -41.8 dBFS  ACK  (ok 20 / fail 0)
 - [ ] ปรบมือแล้ว `sound` ขึ้นจาก ~−40 เป็น ~−20 dBFS
 - [ ] (ถ้าต่อแล้ว) `DS18B20 found: 1` และ `temp` เป็นตัวเลข ไม่ใช่ `nan`
 
-| อาการ | สาเหตุ / แก้ |
-|---|---|
-| `LOST` ทุกบรรทัด | gateway ไม่มีไฟ/ไม่ออนไลน์ → ดูข้อ 4 หรือ dashboard |
-| `no ACK ... attempt 1` บ้าง แต่จบด้วย `ACK` | retry ทำงานปกติ |
-| `ESP-NOW channel -> N` วนไปเรื่อยๆ | หา gateway ไม่เจอ → เช็ก gateway ออนไลน์ + `GATEWAY_MAC` ใน `node/secrets.h` |
-| `temp nan` | ยังไม่ต่อ DS18B20 / ไม่มี pull-up 4.7k (DAT=GPIO7) |
-| `sound -120` | ไมค์ไม่มีสัญญาณ → เช็กสาย SCK=4, WS=5, SD=6, L/R=GND, VDD=3V3 |
-| `INMP441 I2S FAILED` | เริ่ม I2S ไม่ได้ → เช็กโค้ด/ขา |
+| อาการ                                                   | สาเหตุ / แก้                                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `LOST` ทุกบรรทัด                                  | gateway ไม่มีไฟ/ไม่ออนไลน์ → ดูข้อ 4 หรือ dashboard                        |
+| `no ACK ... attempt 1` บ้าง แต่จบด้วย `ACK` | retry ทำงานปกติ                                                                              |
+| `ESP-NOW channel -> N` วนไปเรื่อยๆ              | หา gateway ไม่เจอ → เช็ก gateway ออนไลน์ +`GATEWAY_MAC` ใน `node/secrets.h` |
+| `temp nan`                                                 | ยังไม่ต่อ DS18B20 / ไม่มี pull-up 4.7k (DAT=GPIO7)                                      |
+| `sound -120`                                               | ไมค์ไม่มีสัญญาณ → เช็กสาย SCK=4, WS=5, SD=6, L/R=GND, VDD=3V3                  |
+| `INMP441 I2S FAILED`                                       | เริ่ม I2S ไม่ได้ → เช็กโค้ด/ขา                                                  |
 
 ## 6. Dashboard
 
@@ -115,6 +116,7 @@ seq 20  temp 28.5 C  sound -41.8 dBFS  ACK  (ok 20 / fail 0)
 - [ ] การ์ดเสียงขยับตามเสียงจริง
 - [ ] "แพ็กเก็ตหาย (จาก seq)" ≈ 0 %
 - [ ] log ด้านล่าง: `moztrap/trap-01/status` มี `seq` เพิ่มทีละ 1, `moztrap/gateway/env` ทุก 5 วิ
+
 - ค่าเป็น `–` = sensor นั้นยังไม่ได้ต่อ (ได้ `null`)
 
 ## 7. ก่อนอัดวิดีโอ Checkpoint (ศุกร์ 20 พ.ย. 23:59, ≤ 2 นาที)

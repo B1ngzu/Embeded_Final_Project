@@ -4,84 +4,719 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MozTrap Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap">
 <style>
-  :root{--bg:#f3f5f4;--panel:#fff;--fg:#1b2420;--muted:#5d6b65;--line:#d3dbd7;--ok:#1f9a5a;--bad:#c2412d;--accent:#1f7a6a}
-  @media (prefers-color-scheme:dark){:root{--bg:#111614;--panel:#1a211e;--fg:#e4ebe7;--muted:#9aa9a2;--line:#2e3833;--accent:#4cc3ad}}
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding:20px max(16px,4vw)}
-  h1{font-size:22px;margin:0 0 12px} .row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:150px;flex:1}
-  .card small{color:var(--muted);display:block} .card b{font-size:24px;font-variant-numeric:tabular-nums}
-  form{display:flex;flex-wrap:wrap;gap:8px;align-items:end} label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
-  input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
-  button{font:inherit;padding:7px 14px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
-  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;background:var(--line)}
-  .pill.on{background:var(--ok);color:#fff} .pill.off{background:var(--bad);color:#fff}
-  #log{max-height:220px;overflow:auto;font:12.5px ui-monospace,monospace;color:var(--muted);white-space:pre-wrap}
-  canvas{max-width:100%}
+  :root{
+    color-scheme:light;
+    --bg:#eef1f6;--side:#ffffff;--panel:#ffffff;--panel2:#f4f6fa;--fg:#0f1626;--fg2:#4a5470;--muted:#5a6380;--line:#e1e6ef;--grid:#e9edf3;
+    --accent:#c5f82a;--accent-ink:#4a6800;--on-accent:#111a05;--accent-line:#6f9d00;--accent-soft:#eef9cf;
+    --band:#c7cedb;--temp2:#d63a63;--env:#1f5fc4;
+    --g1:#8fc400;--g2:#f2c230;--g3:#f2702e;
+    --ok:#3d6b00;--ok-bg:#e9f6d2;--bad:#c4283a;--on-bad:#ffffff;--bad-bg:#fde6e8;--warn:#8a5700;--warn-bg:#fdf0d6;
+    --flash:#f1fbd4;--shadow:0 1px 2px rgba(15,22,38,.06),0 4px 16px rgba(15,22,38,.05);
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0b0f1a;--side:#0e1320;--panel:#131a2a;--panel2:#1a2236;--fg:#eef1f7;--fg2:#a6afc3;--muted:#8590a8;--line:#222b40;--grid:#1f283b;
+    --accent:#c5f82a;--accent-ink:#c5f82a;--on-accent:#111a05;--accent-line:#c5f82a;--accent-soft:#23301a;
+    --band:#37415a;--temp2:#ff5c8a;--env:#5aa0ff;
+    --g1:#c5f82a;--g2:#f5c542;--g3:#ff7a3d;
+    --ok:#c5f82a;--ok-bg:#1f2b14;--bad:#ff6b6b;--on-bad:#1a0508;--bad-bg:#3a1a22;--warn:#f5c542;--warn-bg:#352c12;
+    --flash:#26341b;--shadow:none;
+  }}
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0b0f1a;--side:#0e1320;--panel:#131a2a;--panel2:#1a2236;--fg:#eef1f7;--fg2:#a6afc3;--muted:#8590a8;--line:#222b40;--grid:#1f283b;
+    --accent:#c5f82a;--accent-ink:#c5f82a;--on-accent:#111a05;--accent-line:#c5f82a;--accent-soft:#23301a;
+    --band:#37415a;--temp2:#ff5c8a;--env:#5aa0ff;
+    --g1:#c5f82a;--g2:#f5c542;--g3:#ff7a3d;
+    --ok:#c5f82a;--ok-bg:#1f2b14;--bad:#ff6b6b;--on-bad:#1a0508;--bad-bg:#3a1a22;--warn:#f5c542;--warn-bg:#352c12;
+    --flash:#26341b;--shadow:none;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Poppins","Noto Sans Thai",system-ui,sans-serif;overflow-x:hidden}
+  svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+
+  /* ---------- sidebar ---------- */
+  .side{background:var(--side);border-right:1px solid var(--line);padding:24px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.01em;padding:0 8px;color:var(--fg);text-decoration:none}
+  .logo .mark{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+  .btn.navtoggle{display:none}
+  .side h4{font-size:13px;font-weight:600;color:var(--muted);margin:26px 8px 8px;letter-spacing:.02em}
+  nav{display:flex;flex-direction:column;gap:4px}
+  nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:var(--fg2);text-decoration:none;font-size:14px;font-weight:500}
+  nav a:hover{background:var(--panel2);color:var(--fg)}
+  nav a.active{background:var(--panel2);color:var(--fg)}
+  nav a.active svg{color:var(--accent-ink)}
+  .sidecard{margin-top:auto;flex:none;background:var(--accent);color:var(--on-accent);border-radius:18px;padding:16px;font-size:12.5px;line-height:1.55}
+  .sidecard b{display:block;font-size:15px;margin-bottom:4px}
+  .sidecard .flow{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px}
+  .sidecard .flow span{background:var(--on-accent);color:var(--accent);border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600}
+
+  /* ---------- main ---------- */
+  main{padding:20px 28px 48px;min-width:0}
+  section{scroll-margin-top:16px}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:16px}
+  .title{margin-right:auto;min-width:0}
+  .title h1{font-size:24px;margin:0;line-height:1.3;letter-spacing:-.01em}
+  .title p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .status{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:13px;font-weight:600;background:var(--panel2);color:var(--fg2);white-space:nowrap;border:1px solid var(--line)}
+  .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.8}
+  .pill.on{background:var(--ok-bg);color:var(--ok);border-color:transparent} .pill.off{background:var(--bad-bg);color:var(--bad);border-color:transparent} .pill.wait{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+  .pill.on::before{animation:pulse 1.6s infinite}
+  @keyframes pulse{50%{opacity:.2}}
+  .seen{font-size:13px;color:var(--fg2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .seen b{color:var(--fg);font-weight:600}
+  .btn{font:inherit;font-size:13px;font-weight:500;padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{color:var(--fg)}
+  .btn svg.i{width:16px;height:16px}
+
+  details.conn{background:var(--panel);border:1px solid var(--line);border-radius:18px;margin-bottom:18px;box-shadow:var(--shadow)}
+  details.conn summary{cursor:pointer;padding:11px 18px;font-weight:600;font-size:14px;color:var(--fg2);list-style:none;display:flex;align-items:center;gap:10px}
+  details.conn summary::-webkit-details-marker{display:none}
+  details.conn summary .chev{transition:transform .2s;width:16px;height:16px} details.conn[open] summary .chev{transform:rotate(90deg)}
+  form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:0 18px 18px}
+  label{font-size:12px;color:var(--fg2);display:flex;flex-direction:column;gap:4px;flex:1 1 150px;min-width:0}
+  label.host{flex:3 1 260px} label.port{flex:0 1 90px}
+  input{font:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--fg);width:100%;min-width:0}
+  input:focus{outline:2px solid var(--accent-line);outline-offset:0}
+  button.go{font:inherit;font-weight:600;padding:9px 22px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);cursor:pointer}
+
+  .row{display:grid;gap:18px;margin-bottom:18px}
+  .row.a{grid-template-columns:minmax(0,1fr) 330px}
+  .row.b{grid-template-columns:minmax(0,1fr) 330px;align-items:start}
+  .row.c{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .col{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 22px;min-width:0;box-shadow:var(--shadow)}
+  .card.flex{display:flex;flex-direction:column}
+  .chead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:14px}
+  .chead h2,.chead h3{font-size:17px;font-weight:600;margin:0;letter-spacing:-.005em;min-width:0;overflow-wrap:anywhere}
+  .chead .hint{font-size:12.5px;color:var(--muted);margin:0;flex-basis:100%}
+  .chead .grow{margin-right:auto}
+  .fresh{font-size:12px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--panel2);color:var(--fg2);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .fresh.ok{background:var(--ok-bg);color:var(--ok)}
+  .fresh.stale{background:var(--bad);color:var(--on-bad);animation:pulse 1.2s infinite}
+
+  /* ---------- metric tiles ---------- */
+  .tiles{display:grid;gap:12px}
+  .tiles.node{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tiles.gw{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tile{background:var(--panel2);border-radius:16px;padding:14px 16px;min-width:0;position:relative;transition:background-color .9s,box-shadow .9s;box-shadow:0 0 0 1px transparent}
+  .tile.flash{background:var(--flash);box-shadow:0 0 0 2px var(--accent-line);transition:none}
+  .tile .th{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .badge{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--bb);color:var(--bi,#fff)}
+  .badge svg.i{width:19px;height:19px}
+  .b-lime{--bb:#c5f82a;--bi:#111a05}.b-violet{--bb:#7c5cff}.b-pink{--bb:#ff4d8d}.b-orange{--bb:#ff8a3d;--bi:#2a1200}.b-blue{--bb:#3d8bff}.b-teal{--bb:#1fbf9f;--bi:#04241e}.b-red{--bb:#ff5a5a}.b-yellow{--bb:#ffc93d;--bi:#2a1f00}
+  .tile .k{font-size:12.5px;color:var(--fg2);line-height:1.35;min-width:0}
+  .tile .vr{display:flex;align-items:center;flex-wrap:wrap;gap:0 5px;min-height:42px}
+  .tile .v{font-size:27px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
+  .tile .u{font-size:13.5px;font-weight:500;color:var(--fg2);align-self:flex-end;padding-bottom:5px}
+  .tile .sub{font-size:12px;color:var(--muted);display:block;min-height:1.4em;font-variant-numeric:tabular-nums;margin-top:2px}
+  .tile .sub.hit{color:var(--accent-ink);font-weight:600}
+  .tile.pending .v{font-size:15px;font-weight:500;color:var(--muted)}
+  .tile.na .v{font-size:15px;font-weight:500;color:var(--muted);font-style:italic;opacity:.85}
+  .tile.na .u,.tile.pending .u{display:none}
+  .tile.hero .vr{min-height:62px}
+  .tile.hero .v{font-size:46px;line-height:1.2}
+  .tile.hero .u{font-size:16px;padding-bottom:9px}
+  .tile.hero.na .v,.tile.hero.pending .v{font-size:22px}
+  .card.tile{background:var(--panel);border-radius:20px;padding:18px 22px}
+  .card.tile.flash{background:var(--flash)}
+  .meter{height:10px;border-radius:5px;background:var(--grid);margin-top:8px;overflow:hidden}
+  .meter i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--g1),var(--g2) 70%,var(--g3));transition:width .4s ease}
+  .meter.mq i{background:var(--accent-line)}
+  .tile.na .meter i,.tile.pending .meter i{width:0!important}
+
+  /* ---------- gauge ---------- */
+  .gauge{display:flex;flex-direction:column;align-items:center;padding-bottom:16px}
+  .gauge .chead{width:100%;margin-bottom:6px}
+  .gwrap{position:relative;width:100%;max-width:250px}
+  .gwrap svg{width:100%;display:block}
+  .g-bg{fill:none;stroke:var(--grid);stroke-width:20;stroke-linecap:round}
+  .g-fg{fill:none;stroke:url(#gg);stroke-width:20;stroke-linecap:round;transition:stroke-dasharray .6s ease,opacity .3s}
+  .gtxt{position:absolute;left:0;right:0;bottom:2px;text-align:center}
+  .gtxt .gv{font-size:38px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .gtxt .gv.na{font-size:17px;font-weight:500;color:var(--muted);font-style:italic}
+  .gtxt .gv.pending{font-size:17px;font-weight:500;color:var(--muted)}
+  .gtxt .gl{font-size:13px;color:var(--fg2);font-weight:500}
+  .gends{display:flex;justify-content:space-between;width:100%;max-width:250px;font-size:12px;color:var(--muted);padding:2px 4px 0}
+  .gsub{margin-top:6px;font-size:12.5px;color:var(--fg2);text-align:center;font-variant-numeric:tabular-nums}
+
+  /* ---------- charts ---------- */
+  .chartbox{position:relative;height:240px}
+  .chartbox.big{flex:1;min-height:300px;height:auto}
+  .live{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+  .live b{font-size:26px;font-weight:700;color:var(--accent-ink);letter-spacing:-.01em}
+  .live b.na{font-size:15px;font-weight:500;font-style:italic;color:var(--muted)}
+  .live span{font-size:13px;color:var(--fg2)}
+  .legend{display:flex;gap:6px 16px;font-size:12.5px;color:var(--fg2);flex-wrap:wrap;align-items:center}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .legend i.dash{height:0;border-top:3px dashed;border-radius:0;width:14px;vertical-align:3px}
+  .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:0 16px}
+  .empty span{background:var(--panel);color:var(--muted);font-size:13.5px;text-align:center;padding:6px 14px;border-radius:999px;border:1px solid var(--line)}
+  .empty.na span{font-style:italic}
+
+  /* ---------- recent detections ---------- */
+  .recent{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:262px;overflow:auto}
+  .recent li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--panel2);animation:slidein .5s ease}
+  .recent li:first-child{box-shadow:inset 3px 0 0 var(--accent-line)}
+  @keyframes slidein{from{opacity:0;transform:translateY(-8px)}}
+  .recent .rt{flex:1;min-width:0}
+  .recent .rt b{display:block;font-size:14px;font-weight:600}
+  .recent .rt small{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .recent .conf{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;color:var(--accent-ink);white-space:nowrap}
+  .recent .conf.na{font-weight:500;font-size:12.5px;font-style:italic;color:var(--muted)}
+  .emptystate{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;color:var(--muted);font-size:13.5px;text-align:center}
+  .emptystate .badge{--bb:var(--panel2);--bi:var(--muted);width:48px;height:48px}
+
+  /* ---------- event log table ---------- */
+  .tablewrap{max-height:420px;overflow:auto;margin:0 -22px -20px;border-top:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px}
+  thead th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:12px 10px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{padding-left:22px} th:last-child,td:last-child{padding-right:22px}
+  col.c1{width:110px} col.c2{width:180px}
+  td{padding:11px 10px;border-bottom:1px solid var(--grid);vertical-align:middle;min-width:0}
+  tbody tr:hover{background:var(--panel2)}
+  td.t{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
+  td.m{color:var(--fg);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .tag{display:inline-block;max-width:100%;font-size:12px;font-weight:600;padding:3px 10px;border-radius:8px;border:1px solid var(--line);color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .tag.ev{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+  .tag.on{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+  .tag.off,.tag.err{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+  .tag.env{color:var(--env);border-color:currentColor}
+  tr.none td{color:var(--muted);text-align:center;padding:28px 10px}
+  tr.new{animation:rowin 1.2s ease}
+  @keyframes rowin{from{background:var(--flash)}}
+
+  /* ---------- toast ---------- */
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,160%);background:var(--accent);color:var(--on-accent);padding:12px 20px;border-radius:999px;font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .35s ease;z-index:20;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px)}
+  .toast.show{transform:translate(-50%,0)}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:1200px){
+    .row.a,.row.b{grid-template-columns:minmax(0,1fr) 290px}
+    .tiles.gw{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (max-width:1050px){
+    .row.a,.row.b,.row.c{grid-template-columns:minmax(0,1fr)}
+    .row.a .col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  }
+  @media (max-width:900px){
+    .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+    .side{position:sticky;top:0;z-index:10;height:auto;overflow:visible;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 16px;border-right:0;border-bottom:1px solid var(--line)}
+    .logo{font-size:18px;padding:0;margin-right:auto}
+    .logo .mark{width:32px;height:32px}
+    .btn.navtoggle{display:inline-flex}
+    .side h4,.sidecard{display:none}
+    nav{display:none;flex-basis:100%;padding-top:8px}
+    .side.open nav{display:flex}
+    main{padding:18px 16px 40px}
+    section{scroll-margin-top:70px}
+  }
+  @media (max-width:700px){
+    .row.a .col{display:flex}
+    .tiles.node,.tiles.gw{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .card{padding:16px}
+    .card.tile{padding:16px}
+    .tablewrap{margin:0 -16px -16px}
+    th:first-child,td:first-child{padding-left:16px} th:last-child,td:last-child{padding-right:16px}
+    .tile{padding:12px}
+    .tile .v{font-size:23px}
+    .tile.hero .v{font-size:38px}
+    .tile.hero.na .v,.tile.hero.pending .v{font-size:20px}
+    .badge{width:34px;height:34px}
+    .chartbox.big{min-height:250px} .chartbox{height:220px}
+    .title h1{font-size:21px}
+    thead{display:none}
+    table,tbody{display:block}
+    tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:10px 16px;border-bottom:1px solid var(--grid);align-items:center}
+    td{display:block;padding:0!important;border:0}
+    td.m{grid-column:1/-1}
+    tr.none{display:block} tr.none td{padding:24px 0!important}
+  }
 </style>
 </head>
 <body>
-<h1>MozTrap Dashboard</h1>
-<div class="card" style="margin-bottom:12px">
-  <form id="f">
-    <label>MQTT host<input id="host" size="32" placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com" required></label>
-    <label>WSS port<input id="port" size="5" value="8084"></label>
-    <label>User<input id="user" size="12" required></label>
-    <label>Password<input id="pass" type="password" size="12" required></label>
-    <button>เชื่อมต่อ</button> <span id="conn" class="pill">ยังไม่เชื่อมต่อ</span>
-  </form>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-router" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M12 13V9M8.5 7a5 5 0 0 1 7 0M6 4.5a8.5 8.5 0 0 1 12 0"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 20v-8M9 20V6M14 20v-10M19 20V4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1M7 8v8M11 4v16M15 8v8M19 10v4"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><path d="M9 9a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM12 6V3M9 11H4M20 11h-5M9 15l-4 2.5M15 15l4 2.5M10 7 7 4M14 7l3-3"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
+</svg>
+
+<div class="app">
+<aside class="side" id="side">
+  <a class="logo" href="#overview"><span class="mark"><svg class="i"><use href="#i-logo"/></svg></span>MozTrap</a>
+  <button class="btn navtoggle" id="navtoggle" type="button" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-menu"/></svg>เมนู</button>
+  <h4>Dashboard</h4>
+  <nav id="nav">
+    <a href="#overview" class="active"><svg class="i"><use href="#i-grid"/></svg>Overview</a>
+    <a href="#node"><svg class="i"><use href="#i-chip"/></svg>Sensor node</a>
+    <a href="#gateway"><svg class="i"><use href="#i-router"/></svg>Gateway</a>
+    <a href="#spectrum"><svg class="i"><use href="#i-bars"/></svg>Spectrum</a>
+    <a href="#eventlog"><svg class="i"><use href="#i-list"/></svg>Event log</a>
+  </nav>
+  <div class="sidecard"><b>กับดักยุงอัจฉริยะ</b>ฟังเสียงปีกยุงช่วง 350–800 Hz ด้วย INMP441 แล้วส่งผ่าน ESP-NOW ขึ้น MQTT
+    <div class="flow"><span>Node</span><span>Gateway</span><span>EMQX</span></div></div>
+</aside>
+
+<main>
+<section id="overview">
+  <div class="top">
+    <div class="title"><h1>ภาพรวมกับดักยุง</h1><p>ข้อมูล real-time จาก sensor node และ gateway ผ่าน MQTT</p></div>
+    <div class="status">
+      <span id="pMqtt" class="pill">MQTT ยังไม่เชื่อม</span>
+      <span id="pGw" class="pill">Gateway ?</span>
+      <span class="seen">ข้อมูลล่าสุด: <b id="seen">รอข้อมูล</b></span>
+      <button id="theme" class="btn" type="button" title="สลับธีม"><svg class="i"><use href="#i-moon"/></svg><span id="themeTxt">ธีม: อัตโนมัติ</span></button>
+    </div>
+  </div>
+
+  <details class="conn" id="conn" open>
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-plug"/></svg>การเชื่อมต่อ MQTT (WSS)</summary>
+    <form id="f">
+      <label class="host">Host<input id="host" placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com" required autocomplete="off"></label>
+      <label class="port">WSS port<input id="port" value="8084" inputmode="numeric"></label>
+      <label>Username<input id="user" required autocomplete="username"></label>
+      <label>Password<input id="pass" type="password" required autocomplete="current-password"></label>
+      <button class="go">เชื่อมต่อ</button>
+    </form>
+  </details>
+
+  <div class="row a">
+    <div class="card flex">
+      <div class="chead"><h3 class="grow">ระดับเสียง real-time <span class="nodeName">(trap-01)</span></h3>
+        <div class="live"><b id="sndNow">–</b><span>dBFS</span></div>
+        <p class="hint">dBFS จาก node ทุก ~2 วินาที · 2 นาทีล่าสุด (60 จุด)</p></div>
+      <div class="chartbox big"><canvas id="cSnd"></canvas><div class="empty" id="eSnd"><span>รอข้อมูลเสียงจาก node…</span></div></div>
+    </div>
+    <div class="col">
+      <div class="card gauge">
+        <div class="chead"><h3 class="grow" id="gTitle">โอกาสเป็นเสียงยุง</h3></div>
+        <div class="gwrap">
+          <svg viewBox="0 0 240 132" aria-hidden="true">
+            <defs><linearGradient id="gg" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="220" y2="0">
+              <stop offset="0" style="stop-color:var(--g1)"/><stop offset=".6" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs>
+            <path class="g-bg" d="M20 120 A100 100 0 0 1 220 120" pathLength="100"/>
+            <path class="g-fg" id="gArc" d="M20 120 A100 100 0 0 1 220 120" pathLength="100" stroke-dasharray="0 200" style="opacity:0"/>
+          </svg>
+          <div class="gtxt"><div class="gv pending" id="gVal">รอข้อมูล</div><div class="gl" id="gLbl">mosq_ratio</div></div>
+        </div>
+        <div class="gends"><span id="gMin">0%</span><span id="gMax">100%</span></div>
+        <div class="gsub" id="gSub">สัดส่วนพลังงานเสียงในช่วง 350–800 Hz</div>
+      </div>
+      <div class="card tile hero pending" id="t-snd"><div class="th"><span class="badge b-lime"><svg class="i"><use href="#i-wave"/></svg></span><span class="k">ระดับเสียง (INMP441)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">dBFS</span></div><div class="meter"><i id="sndBar"></i></div><span class="sub">ห้องเงียบ ≈ −40 · ปรบมือ ≈ −15</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="node">
+  <div class="row b">
+    <div class="card">
+      <div class="chead"><h2 class="grow">Sensor node <span class="nodeName">(trap-01)</span></h2><span class="fresh" id="nodeSeen">รอข้อมูลจาก node…</span></div>
+      <div class="tiles node">
+        <div class="tile pending" id="t-peak"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-pulse"/></svg></span><span class="k">ความถี่เด่น (FFT)</span></div>
+          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">Hz</span></div><span class="sub"></span></div>
+        <div class="tile pending" id="t-mosq"><div class="th"><span class="badge b-pink"><svg class="i"><use href="#i-target"/></svg></span><span class="k">พลังงานช่วงยุง 350–800 Hz</span></div>
+          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><div class="meter mq"><i id="mosqBar"></i></div></div>
+        <div class="tile pending" id="t-temp"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">อุณหภูมิ (DS18B20)</span></div>
+          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">°C</span></div><span class="sub"></span></div>
+        <div class="tile pending" id="t-seq"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-hash"/></svg></span><span class="k">seq ล่าสุด</span></div>
+          <div class="vr"><span class="v">รอข้อมูล</span></div><span class="sub"></span></div>
+        <div class="tile pending" id="t-loss"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-signal"/></svg></span><span class="k">Packet loss (จาก seq)</span></div>
+          <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%</span></div><span class="sub"></span></div>
+        <div class="tile" id="t-det"><div class="th"><span class="badge b-red"><svg class="i"><use href="#i-bug"/></svg></span><span class="k">ยุงที่ตรวจพบ</span></div>
+          <div class="vr"><span class="v">0</span><span class="u">ตัว</span></div><span class="sub">นับตั้งแต่เปิดหน้านี้</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chead"><h3 class="grow">ตรวจพบยุงล่าสุด</h3><p class="hint">detect event จาก node · ใหม่สุดอยู่บน</p></div>
+      <ul class="recent" id="recent"></ul>
+      <div class="emptystate" id="recentEmpty"><span class="badge"><svg class="i"><use href="#i-bug"/></svg></span>ยังไม่พบยุงตั้งแต่เปิดหน้านี้</div>
+    </div>
+  </div>
+</section>
+
+<section id="spectrum">
+  <div class="row c">
+    <div class="card">
+      <div class="chead"><h3 class="grow">Spectrum (8 bands)</h3><span class="fresh" id="peakTxt">peak –</span>
+        <p class="hint">พลังงานแต่ละช่วงความถี่ (dB)</p></div>
+      <div class="chartbox"><canvas id="cSpec"></canvas><div class="empty" id="eSpec"><span>ยังไม่มีข้อมูล FFT จาก node</span></div></div>
+      <div class="legend" style="margin-top:10px"><span><i style="background:var(--accent-line)"></i>ช่วงเสียงปีกยุง 350–800 Hz</span><span><i style="background:var(--band)"></i>ช่วงอื่น</span></div>
+    </div>
+    <div class="card">
+      <div class="chead"><h3 class="grow">อุณหภูมิ</h3><p class="hint">°C · 10 นาทีล่าสุด</p></div>
+      <div class="chartbox"><canvas id="cTemp"></canvas><div class="empty" id="eTemp"><span>ยังไม่มีข้อมูลอุณหภูมิ</span></div></div>
+      <div class="legend" style="margin-top:10px"><span><i style="background:var(--accent-line)"></i>Node (DS18B20)</span><span><i class="dash" style="color:var(--temp2)"></i>ห้อง (gateway SCD40)</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="gateway">
+  <div class="card" style="margin-bottom:18px">
+    <div class="chead"><h2 class="grow">Gateway</h2><span class="fresh" id="gwSeen">รอข้อมูลจาก gateway…</span></div>
+    <div class="tiles gw">
+      <div class="tile pending" id="t-co2"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-cloud"/></svg></span><span class="k">CO₂ (SCD40)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">ppm</span></div></div>
+      <div class="tile pending" id="t-rt"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">อุณหภูมิห้อง (SCD40)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">°C</span></div></div>
+      <div class="tile pending" id="t-rh"><div class="th"><span class="badge b-blue"><svg class="i"><use href="#i-drop"/></svg></span><span class="k">ความชื้น (SCD40)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">%RH</span></div></div>
+      <div class="tile pending" id="t-lux"><div class="th"><span class="badge b-yellow"><svg class="i"><use href="#i-sun"/></svg></span><span class="k">แสง (BH1750)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span><span class="u">lux</span></div></div>
+      <div class="tile pending" id="t-pres"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-user"/></svg></span><span class="k">มีคน (LD2410C)</span></div>
+        <div class="vr"><span class="v">รอข้อมูล</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="eventlog">
+  <div class="card">
+    <div class="chead"><h3 class="grow">Event log</h3><span class="fresh" id="logCount">0 รายการ</span><p class="hint">ข้อความล่าสุดอยู่บนสุด · เก็บ 80 รายการ</p></div>
+    <div class="tablewrap">
+      <table>
+        <colgroup><col class="c1"><col class="c2"><col></colgroup>
+        <thead><tr><th>เวลา</th><th>Topic</th><th>รายละเอียด</th></tr></thead>
+        <tbody id="log"><tr class="none"><td colspan="3">ยังไม่มีข้อความ</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
 </div>
-<div class="row">
-  <div class="card"><small>เกตเวย์</small><span id="gw" class="pill">?</span></div>
-  <div class="card"><small>โหนด trap-01 ล่าสุด</small><b id="last">–</b></div>
-  <div class="card"><small>อุณหภูมิโหนด (°C)</small><b id="temp">–</b></div>
-  <div class="card"><small>เสียงที่ไมค์ (dBFS)</small><b id="snd">–</b></div>
-  <div class="card"><small>ยุงที่ตรวจพบ (ตั้งแต่เปิดหน้า)</small><b id="det">0</b></div>
-  <div class="card"><small>แพ็กเก็ตหาย (จาก seq)</small><b id="loss">–</b></div>
-</div>
-<div class="row">
-  <div class="card"><small>CO₂ (ppm)</small><b id="co2">–</b></div>
-  <div class="card"><small>อุณหภูมิห้อง (°C)</small><b id="rt">–</b></div>
-  <div class="card"><small>ความชื้น (%)</small><b id="rh">–</b></div>
-  <div class="card"><small>แสง (lux)</small><b id="lux">–</b></div>
-  <div class="card"><small>มีคนในห้อง</small><b id="pres">–</b></div>
-</div>
-<div class="card" style="margin-bottom:12px"><small>อุณหภูมิโหนด 5 นาทีล่าสุด</small><canvas id="chart" height="90"></canvas></div>
-<div class="card"><small>ข้อความล่าสุด</small><div id="log"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="i"><use href="#i-bug"/></svg><span id="toastTxt"></span></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-const fmt=(v,dp)=>v==null||isNaN(v)?'–':Number(v).toFixed(dp);
 const $=id=>document.getElementById(id);
+const BANDS=[['100','250'],['250','350'],['350','500'],['500','650'],['650','800'],['800','1.2k'],['1.2k','2k'],['2k','4k']];   // two-line axis labels
+const MOSQ_BAND=[false,false,true,true,true,false,false,false];
+const SND_POINTS=60, TEMP_POINTS=300;   // 60×2 s = 2 min, 300 points ≈ 10 min
+const MAX_BYTES=4096, NODE_STALE=10000, ENV_STALE=15000;
+const NA='ยังไม่ต่อ';
+const timeStr=d=>d.toLocaleTimeString('th-TH',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const isNum=v=>typeof v==='number'&&isFinite(v);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+// untrusted MQTT field -> finite number inside [min,max], else null (counts as "not connected")
+const num=(v,min,max)=>isNum(v)&&v>=min&&v<=max?v:null;
+const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+const label=s=>({label:s});   // our own short strings for tile()
+
+/* ---------- sidebar nav ---------- */
+$('navtoggle').onclick=()=>{const o=$('side').classList.toggle('open');$('navtoggle').setAttribute('aria-expanded',o);};
+const navLinks=[...document.querySelectorAll('nav a')];
+navLinks.forEach(a=>a.addEventListener('click',()=>{$('side').classList.remove('open');$('navtoggle').setAttribute('aria-expanded','false');}));
+if('IntersectionObserver' in window){
+  const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)navLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id));});},{rootMargin:'-30% 0px -60% 0px'});
+  document.querySelectorAll('main section').forEach(s=>io.observe(s));
+}
+
+/* ---------- theme ---------- */
+const THEMES=['auto','light','dark'], THEME_TH={auto:'อัตโนมัติ',light:'สว่าง',dark:'มืด'};
+let theme='auto';try{theme=localStorage.getItem('mt_theme')||'auto';}catch(e){}
+if(!THEMES.includes(theme))theme='auto';
+function applyTheme(){
+  if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme);
+  $('themeTxt').textContent='ธีม: '+THEME_TH[theme];recolor();
+}
+$('theme').onclick=()=>{theme=THEMES[(THEMES.indexOf(theme)+1)%3];try{localStorage.setItem('mt_theme',theme);}catch(e){}applyTheme();};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>recolor());
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function rgba(hex,a){const h=String(hex||'').replace('#','');if(h.length!==6)return 'transparent';const n=parseInt(h,16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+
+/* ---------- tiles ---------- */
+function flash(t){t.classList.add('flash');requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.remove('flash')));}
+// val: finite number (formatted with toFixed), label('...') for our own strings; anything else shows NA
+function tile(id,val,dp,sub){
+  const t=$(id),v=t.querySelector('.v');
+  t.classList.remove('pending');
+  let s=null;
+  if(isNum(val))s=val.toFixed(dp);
+  else if(val&&typeof val==='object'&&typeof val.label==='string')s=val.label;
+  if(s===null){t.classList.add('na');v.textContent=NA;}
+  else{t.classList.remove('na');if(v.textContent!==s){v.textContent=s;flash(t);}}
+  if(sub!==undefined){const e=t.querySelector('.sub');if(e)e.textContent=sub;}
+}
+
+/* ---------- gauge ---------- */
+function gauge(pct,txt,lbl,state){
+  const arc=$('gArc'),gv=$('gVal');
+  gv.className='gv'+(state?' '+state:'');
+  gv.textContent=txt;$('gLbl').textContent=lbl;
+  if(isNum(pct)){arc.setAttribute('stroke-dasharray',clamp(pct,0,100).toFixed(1)+' 200');arc.style.opacity=pct>0.5?1:0;}
+  else{arc.setAttribute('stroke-dasharray','0 200');arc.style.opacity=0;}
+}
+
+/* ---------- charts ---------- */
+Chart.defaults.font.family='"Poppins","Noto Sans Thai",system-ui,sans-serif';
+Chart.defaults.animation=false;
+const C={};   // colors re-read from CSS on theme change
+const crosshair={id:'crosshair',afterDatasetsDraw(c){
+  const a=c.tooltip&&c.tooltip.getActiveElements?c.tooltip.getActiveElements():[];if(!a.length||!C.fg2)return;
+  const x=a[0].element.x,{top,bottom}=c.chartArea,ctx=c.ctx;
+  ctx.save();ctx.setLineDash([4,4]);ctx.lineWidth=1.5;ctx.strokeStyle=C.fg2;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.restore();}};
+const mosqZone={id:'mosqZone',beforeDatasetsDraw(c){
+  const xs=c.scales.x,{top,bottom}=c.chartArea,ctx=c.ctx;
+  if(!xs||!C.line||!c.data.datasets[0].data.some(v=>v))return;   // no zone while there is no FFT data
+  const w=(xs.getPixelForValue(1)-xs.getPixelForValue(0))/2;
+  const x0=xs.getPixelForValue(2)-w,x1=xs.getPixelForValue(4)+w;
+  ctx.save();ctx.fillStyle=rgba(C.line,.10);ctx.fillRect(x0,top,x1-x0,bottom-top);
+  ctx.fillStyle=C.ink;ctx.font='600 11px Poppins,"Noto Sans Thai",sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.fillText('ช่วงยุง',(x0+x1)/2,top+4);ctx.restore();}};
+const baseOpts=()=>({responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+  plugins:{legend:{display:false},tooltip:{displayColors:false,padding:10,cornerRadius:10,borderWidth:1,titleFont:{weight:'500'},bodyFont:{weight:'600',size:13}}},
+  scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,maxRotation:0}},y:{grid:{}}}});
+
+const cSnd=new Chart($('cSnd'),{type:'line',data:{labels:[],datasets:[{label:'dBFS',data:[],borderWidth:3,pointRadius:0,pointHoverRadius:7,pointHoverBorderWidth:3,tension:.4,cubicInterpolationMode:'monotone',fill:'start',
+    backgroundColor:ctx=>{const ch=ctx.chart,a=ch.chartArea;if(!a||!C.line)return 'transparent';const g=ch.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,rgba(C.line,.45));g.addColorStop(1,rgba(C.line,0));return g;}}]},
+  plugins:[crosshair],
+  options:(o=>{o.scales.y.min=-80;o.scales.y.max=0;o.scales.y.ticks={stepSize:20};
+    o.plugins.tooltip.callbacks={label:c=>c.parsed.y.toFixed(1)+' dBFS'};return o;})(baseOpts())});
+
+const cSpec=new Chart($('cSpec'),{type:'bar',data:{labels:BANDS,datasets:[{data:BANDS.map(()=>null),borderRadius:6,borderSkipped:'start',barPercentage:.78,categoryPercentage:.9}]},
+  plugins:[mosqZone],
+  options:(o=>{o.interaction={mode:'nearest',intersect:false,axis:'x'};o.scales.y.min=-100;o.scales.y.max=0;o.scales.y.ticks={stepSize:25};
+    o.scales.x.ticks={maxRotation:0,autoSkip:false,font:{size:10}};
+    o.plugins.tooltip.callbacks={title:c=>BANDS[c[0].dataIndex].join('–')+' Hz',label:c=>{const r=c.raw;return r?r[1].toFixed(0)+' dB'+(MOSQ_BAND[c.dataIndex]?' · ช่วงยุง':''):'';}};return o;})(baseOpts())});
+
+const cTemp=new Chart($('cTemp'),{type:'line',data:{labels:[],datasets:[
+    {label:'Node',data:[],borderWidth:2.5,pointRadius:0,pointHoverRadius:6,pointHoverBorderWidth:3,tension:.4,cubicInterpolationMode:'monotone',spanGaps:true},
+    {label:'ห้อง',data:[],borderWidth:2,borderDash:[6,5],pointRadius:0,pointHoverRadius:6,pointHoverBorderWidth:3,tension:.4,cubicInterpolationMode:'monotone',spanGaps:false}]},
+  plugins:[crosshair],
+  options:(o=>{o.plugins.tooltip.displayColors=true;o.plugins.tooltip.callbacks={label:c=>c.dataset.label+': '+(c.parsed.y==null?NA:c.parsed.y.toFixed(1)+' °C')};return o;})(baseOpts())});
+
+function recolor(){
+  Object.assign(C,{fg:css('--fg'),fg2:css('--fg2'),muted:css('--muted'),grid:css('--grid'),line:css('--accent-line'),ink:css('--accent-ink'),
+    band:css('--band'),t2:css('--temp2'),panel:css('--panel'),panel2:css('--panel2'),border:css('--line')});
+  for(const c of [cSnd,cSpec,cTemp]){
+    for(const ax of Object.values(c.options.scales)){ax.ticks.color=C.muted;ax.grid.color=C.grid;ax.border={color:C.grid,display:false};}
+    const tt=c.options.plugins.tooltip;tt.backgroundColor=C.panel2;tt.titleColor=C.fg2;tt.bodyColor=C.fg;tt.borderColor=C.border;
+  }
+  const ds=cSnd.data.datasets[0];ds.borderColor=C.line;ds.pointHoverBackgroundColor=C.panel;ds.pointHoverBorderColor=C.line;
+  cSpec.data.datasets[0].backgroundColor=MOSQ_BAND.map(m=>m?C.line:C.band);
+  cSpec.data.datasets[0].hoverBackgroundColor=MOSQ_BAND.map(m=>m?C.line:C.muted);
+  const [n,r]=cTemp.data.datasets;
+  n.borderColor=n.backgroundColor=n.pointHoverBorderColor=C.line;r.borderColor=r.backgroundColor=r.pointHoverBorderColor=C.t2;
+  n.pointHoverBackgroundColor=r.pointHoverBackgroundColor=C.panel;
+  [cSnd,cSpec,cTemp].forEach(c=>c.update());
+}
+function push(chart,lbl,vals,max){
+  chart.data.labels.push(lbl);vals.forEach((v,i)=>chart.data.datasets[i].data.push(v));
+  while(chart.data.labels.length>max){chart.data.labels.shift();chart.data.datasets.forEach(d=>d.data.shift());}
+}
+function tempScale(){   // keep at least ~4 °C of y span so sensor noise does not look dramatic
+  const all=cTemp.data.datasets.flatMap(d=>d.data).filter(isNum);
+  const y=cTemp.options.scales.y;
+  if(!all.length){delete y.suggestedMin;delete y.suggestedMax;return;}
+  const mid=(Math.min(...all)+Math.max(...all))/2;y.suggestedMin=mid-2;y.suggestedMax=mid+2;
+}
+let roomTemp=null;   // latest gateway temp, merged into the temperature chart at node rate (null when env is stale)
+
+/* ---------- event log ---------- */
+function log(tag,cls,msg){
+  const tb=$('log');const none=tb.querySelector('tr.none');if(none)none.remove();
+  const tr=document.createElement('tr');tr.className='new';
+  const t=document.createElement('td');t.className='t';t.textContent=timeStr(new Date());
+  const g=document.createElement('td');const sp=document.createElement('span');sp.className='tag'+(cls?' '+cls:'');
+  const tg=String(tag).slice(0,48);sp.textContent=tg;sp.title=tg;g.appendChild(sp);
+  const m=document.createElement('td');m.className='m';m.textContent=String(msg).slice(0,240);
+  tr.append(t,g,m);tb.prepend(tr);while(tb.children.length>80)tb.lastChild.remove();
+  $('logCount').textContent=tb.children.length+' รายการ';
+}
+const f1=(v,dp,u)=>isNum(v)?v.toFixed(dp)+u:NA;
+
+/* ---------- recent detections + toast ---------- */
+let toastT=0;
+function toast(msg){$('toastTxt').textContent=msg;$('toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('show'),4000);}
+function addRecent(node,conf){
+  const ul=$('recent');$('recentEmpty').style.display='none';
+  const li=document.createElement('li');li.dataset.t=Date.now();li.dataset.base=timeStr(new Date())+' · '+node;
+  const b=document.createElement('span');b.className='badge b-red';
+  b.innerHTML='<svg class="i"><use href="#i-bug"/></svg>';   // static markup only, no message content
+  const rt=document.createElement('div');rt.className='rt';
+  const h=document.createElement('b');h.textContent='ตรวจพบยุง';
+  const s=document.createElement('small');s.textContent=li.dataset.base+' · เมื่อสักครู่';
+  rt.append(h,s);
+  const c=document.createElement('span');c.className='conf'+(isNum(conf)?'':' na');c.textContent=isNum(conf)?Math.round(conf*100)+'%':'ไม่มี conf';
+  li.append(b,rt,c);ul.prepend(li);while(ul.children.length>12)ul.lastChild.remove();
+}
+
+/* ---------- freshness ---------- */
+let lastAny=0,lastStatus=0,lastEnv=0;   // lastStatus: status messages only (detect events do not count)
+const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?s+' วิที่แล้ว':Math.floor(s/60)+' นาทีที่แล้ว';};
+const envStale=()=>!lastEnv||Date.now()-lastEnv>ENV_STALE;
+function fresh(el,last,limit){
+  const stale=Date.now()-last>limit;
+  el.textContent=(stale?'⚠ ขาดการติดต่อ · ':'● ')+'อัปเดต '+ago(last);
+  el.className='fresh '+(stale?'stale':'ok');
+}
+setInterval(()=>{
+  if(lastAny)$('seen').textContent=ago(lastAny)+' ('+timeStr(new Date(lastAny))+')';
+  if(lastStatus)fresh($('nodeSeen'),lastStatus,NODE_STALE);
+  if(lastEnv){fresh($('gwSeen'),lastEnv,ENV_STALE);if(envStale())roomTemp=null;}
+  document.querySelectorAll('#recent li').forEach(li=>{li.querySelector('small').textContent=li.dataset.base+' · '+ago(+li.dataset.t);});
+},1000);
+
+/* ---------- packet loss from seq ---------- */
+let firstSeq=null,lastSeq=null,got=0,det=0;
+function trackSeq(seq){
+  if(seq===null)return;
+  if(lastSeq!==null&&seq<lastSeq){log('node','err','seq รีเซ็ต ('+lastSeq+' → '+seq+') node รีบูต');firstSeq=null;got=0;}
+  if(firstSeq===null)firstSeq=seq;
+  lastSeq=seq;got++;
+  const exp=lastSeq-firstSeq+1,lost=Math.max(0,exp-got);
+  tile('t-loss',exp>0?lost/exp*100:null,1,'หาย '+lost+' จาก '+exp+' แพ็กเก็ต');
+  tile('t-seq',seq,0,'รับแล้ว '+got+' ข้อความ');
+}
+
+/* ---------- handlers ---------- */
+let lockedNode=null;   // topic segment of the first node seen; other nodes are only logged
+function onStatus(node,d){
+  const nid=str(d.node_id,32)||node;
+  const seq=isNum(d.seq)&&Number.isInteger(d.seq)&&d.seq>=0&&d.seq<=4294967295?d.seq:null;
+  const snd=num(d.sound_dbfs,-160,20);
+  const temp=num(d.temp_c,-40,125);
+  const peak=num(d.peak_hz,0,24000);
+  const r=num(d.mosq_ratio,0,1);
+  const hasPeak=has(d,'peak_hz'),hasR=has(d,'mosq_ratio');
+
+  let msg='seq '+(seq===null?NA:seq)+' · เสียง '+f1(snd,1,' dBFS')+' · อุณหภูมิ '+f1(temp,1,' °C');
+  if(hasPeak)msg+=' · peak '+f1(peak,0,' Hz');
+  if(hasR)msg+=' · ช่วงยุง '+(r===null?NA:Math.round(r*100)+'%');
+
+  if(lockedNode===null){lockedNode=node;document.querySelectorAll('.nodeName').forEach(e=>e.textContent='('+nid+')');}
+  if(node!==lockedNode){log(node+'/status','','node อื่น (ไม่แสดงบนแดชบอร์ด) · '+msg);return;}
+
+  lastStatus=Date.now();
+  trackSeq(seq);
+  if(seq===null)tile('t-seq',null,0,'');
+  tile('t-snd',snd,1);
+  $('sndBar').style.width=snd===null?'0':clamp((snd+80)/80*100,0,100)+'%';
+  $('sndNow').textContent=snd===null?NA:snd.toFixed(1);$('sndNow').className=snd===null?'na':'';
+  tile('t-temp',temp,1);
+  const inMosq=peak!==null&&peak>=350&&peak<=800;
+  tile('t-peak',peak===null?null:Math.round(peak),0,inMosq?'✓ อยู่ในช่วงเสียงปีกยุง':(peak!==null?'นอกช่วงยุง (350–800 Hz)':''));
+  $('t-peak').querySelector('.sub').classList.toggle('hit',inMosq);
+  tile('t-mosq',r===null?null:r*100,0);
+  $('mosqBar').style.width=r===null?'0':(r*100)+'%';
+
+  // gauge: mosq_ratio when the firmware sends it, otherwise the sound level
+  if(hasR){
+    $('gTitle').textContent='โอกาสเป็นเสียงยุง';$('gMin').textContent='0%';$('gMax').textContent='100%';
+    if(r!==null)gauge(r*100,Math.round(r*100)+'%','mosq_ratio');else gauge(null,NA,'mosq_ratio','na');
+    $('gSub').textContent=peak!==null?'peak '+Math.round(peak)+' Hz · '+(inMosq?'อยู่ในช่วงยุง':'นอกช่วงยุง'):'สัดส่วนพลังงานเสียงในช่วง 350–800 Hz';
+  }else{
+    $('gTitle').textContent='ระดับเสียง';$('gMin').textContent='−80';$('gMax').textContent='0 dBFS';
+    if(snd!==null)gauge((snd+80)/80*100,snd.toFixed(1),'dBFS');else gauge(null,NA,'dBFS','na');
+    $('gSub').textContent='firmware นี้ยังไม่ส่ง mosq_ratio';
+  }
+
+  const lbl=timeStr(new Date());
+  push(cSnd,lbl,[snd===null?null:clamp(snd,-80,0)],SND_POINTS);cSnd.update();
+  const anySnd=cSnd.data.datasets[0].data.some(isNum);
+  $('eSnd').style.display=anySnd?'none':'';
+  if(!anySnd){$('eSnd').firstChild.textContent=NA;$('eSnd').classList.add('na');}
+  if(envStale())roomTemp=null;
+  push(cTemp,lbl,[temp,roomTemp],TEMP_POINTS);tempScale();cTemp.update();
+  $('eTemp').style.display=cTemp.data.datasets.some(d=>d.data.some(isNum))?'none':'';
+
+  const ok=Array.isArray(d.bands)&&d.bands.length===8;
+  cSpec.data.datasets[0].data=ok?d.bands.map(v=>{const b=num(v,-150,0);return b===null?null:[-100,clamp(b,-100,0)];}):BANDS.map(()=>null);
+  cSpec.update();
+  $('eSpec').style.display=cSpec.data.datasets[0].data.some(v=>v)?'none':'';
+  $('peakTxt').textContent=peak!==null?'peak '+Math.round(peak)+' Hz':'peak –';
+
+  log(node+'/status','',msg);
+}
+function onEvent(node,d){
+  const ev=str(d.event,40);
+  if(lockedNode!==null&&node!==lockedNode){log(node+'/event','ev','node อื่น · '+(ev==='detect'?'ตรวจพบยุง':'event: '+(ev||'ไม่ระบุ')));return;}
+  if(ev==='detect'){
+    const c=num(d.confidence,0,1);
+    det++;tile('t-det',det,0,'ล่าสุด '+timeStr(new Date())+(c!==null?' · conf '+Math.round(c*100)+'%':''));
+    addRecent(node,c);
+    toast('ตรวจพบยุง!'+(c!==null?' confidence '+Math.round(c*100)+'%':''));
+    log(node+'/event','ev','ตรวจพบยุง'+(c!==null?' · confidence '+Math.round(c*100)+'%':''));
+  }else log(node+'/event','ev','event: '+(ev||'ไม่ระบุ'));
+}
+function onEnv(d){
+  lastEnv=Date.now();
+  const co2=num(d.co2_ppm,0,40000),t=num(d.temp_c,-40,125),rh=num(d.rh,0,100),lux=num(d.lux,0,200000);
+  const p=d.presence;
+  const pres=p===null||p===undefined?null:((p===1||p===true)?'มีคน':'ไม่มีคน');
+  tile('t-co2',co2,0);tile('t-rt',t,1);tile('t-rh',rh,0);tile('t-lux',lux,0);
+  tile('t-pres',pres===null?null:label(pres));
+  roomTemp=t;
+  log('gateway/env','env','CO₂ '+f1(co2,0,' ppm')+' · '+f1(t,1,' °C')+' · RH '+f1(rh,0,'%')+' · '+f1(lux,0,' lux')+' · '+(pres===null?'คน: '+NA:pres));
+}
+function setGw(on){
+  $('pGw').textContent='Gateway '+(on?'ออนไลน์':'ออฟไลน์');$('pGw').className='pill '+(on?'on':'off');
+  log('gateway/online',on?'on':'off',on?'Gateway ออนไลน์':'Gateway ออฟไลน์ (LWT)');
+}
+function gwUnknown(){$('pGw').textContent='Gateway ?';$('pGw').className='pill';}   // LWT state unknown without a broker
+
+/* ---------- MQTT ---------- */
 ['host','port','user'].forEach(k=>{try{const v=localStorage.getItem('mt_'+k);if(v)$(k).value=v;}catch(e){}});
-const chart=new Chart($('chart'),{type:'line',data:{labels:[],datasets:[{label:'°C',data:[],borderColor:'#1f7a6a',pointRadius:0,tension:.3}]},
-  options:{animation:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:6}}}}});
-let client=null,det=0,firstSeq=null,lastSeq=null,got=0,lastSeen=0;
-function log(t){const l=$('log');l.textContent=(new Date().toLocaleTimeString()+'  '+t+'\n'+l.textContent).slice(0,6000);}
-setInterval(()=>{if(lastSeen)$('last').textContent=Math.round((Date.now()-lastSeen)/1000)+' วิ ที่แล้ว';},1000);
+let client=null;
+function setMqtt(cls,txt){$('pMqtt').className='pill '+cls;$('pMqtt').textContent=txt;}
+function onMessage(topic,buf){
+  lastAny=Date.now();
+  const parts=String(topic).split('/'),node=(parts[1]||'?').slice(0,32),short=parts.slice(1).join('/').slice(0,48);
+  const len=buf&&buf.length!==undefined?buf.length:0;
+  if(len>MAX_BYTES){log(short,'err','ข้อความใหญ่เกิน 4 KB ('+len+' bytes) ไม่ประมวลผล');return;}
+  const s=buf.toString();
+  if(s.length>MAX_BYTES){log(short,'err','ข้อความใหญ่เกิน 4 KB ไม่ประมวลผล');return;}
+  if(topic==='moztrap/gateway/online'){setGw(s.trim()==='1');return;}
+  let d;try{d=JSON.parse(s);}catch(e){log(short,'err','ข้อความไม่ใช่ JSON ที่ถูกต้อง ('+s.length+' bytes)');return;}
+  if(!d||typeof d!=='object'||Array.isArray(d)){log(short,'err','ข้อมูลผิดรูปแบบ');return;}
+  if(topic==='moztrap/gateway/env')onEnv(d);
+  else if(parts.length===3&&parts[2]==='status')onStatus(node,d);
+  else if(parts.length===3&&parts[2]==='event')onEvent(node,d);
+  else log(short,'','ได้รับข้อความ '+s.length+' bytes (topic ที่ไม่รู้จัก)');
+}
 $('f').addEventListener('submit',e=>{
   e.preventDefault();
-  ['host','port','user'].forEach(k=>{try{localStorage.setItem('mt_'+k,$(k).value);}catch(e){}});
+  ['host','port','user'].forEach(k=>{try{localStorage.setItem('mt_'+k,$(k).value.trim());}catch(e){}});   // password is never stored
   if(client)client.end(true);
-  client=mqtt.connect(`wss://${$('host').value.trim()}:${$('port').value}/mqtt`,{username:$('user').value,password:$('pass').value,reconnectPeriod:3000});
-  client.on('connect',()=>{$('conn').textContent='เชื่อมต่อแล้ว';$('conn').className='pill on';client.subscribe('moztrap/#');});
-  client.on('close',()=>{$('conn').textContent='หลุด';$('conn').className='pill off';});
-  client.on('error',err=>log('error: '+err.message));
+  setMqtt('wait','MQTT กำลังเชื่อม…');gwUnknown();
+  client=mqtt.connect(`wss://${$('host').value.trim()}:${$('port').value.trim()}/mqtt`,{username:$('user').value.trim(),password:$('pass').value,reconnectPeriod:3000,connectTimeout:10000});
+  client.on('connect',()=>{setMqtt('on','MQTT เชื่อมแล้ว');$('conn').open=false;client.subscribe('moztrap/#');log('mqtt','on','เชื่อมต่อ broker แล้ว · subscribe moztrap/#');});
+  client.on('reconnect',()=>setMqtt('wait','MQTT กำลังเชื่อมใหม่…'));
+  client.on('close',()=>{gwUnknown();if(!client.connected&&$('pMqtt').classList.contains('on'))setMqtt('off','MQTT หลุด');});
+  client.on('offline',()=>{gwUnknown();setMqtt('off','MQTT หลุด');});
+  client.on('error',err=>{gwUnknown();setMqtt('off','MQTT error');$('conn').open=true;log('mqtt','err','เชื่อมต่อไม่สำเร็จ: '+String(err&&err.message||'error').slice(0,120));});
   client.on('message',(topic,buf)=>{
-    const s=buf.toString();log(topic+'  '+s);
-    if(topic==='moztrap/gateway/online'){$('gw').textContent=s==='1'?'ออนไลน์':'ออฟไลน์';$('gw').className='pill '+(s==='1'?'on':'off');return;}
-    let d;try{d=JSON.parse(s);}catch(e){return;}
-    if(topic.endsWith('/status')){
-      lastSeen=Date.now();$('temp').textContent=fmt(d.temp_c,1);$('snd').textContent=fmt(d.sound_dbfs,1);
-      if(firstSeq===null)firstSeq=d.seq;lastSeq=d.seq;got++;
-      const exp=lastSeq-firstSeq+1;$('loss').textContent=exp>0?(Math.max(0,exp-got)/exp*100).toFixed(1)+' %':'–';
-      chart.data.labels.push(new Date().toLocaleTimeString());chart.data.datasets[0].data.push(d.temp_c);
-      if(chart.data.labels.length>150){chart.data.labels.shift();chart.data.datasets[0].data.shift();}chart.update();
-    }else if(topic.endsWith('/event')&&d.event==='detect'){$('det').textContent=++det;}
-    else if(topic==='moztrap/gateway/env'){$('co2').textContent=fmt(d.co2_ppm,0);$('rt').textContent=fmt(d.temp_c,1);$('rh').textContent=fmt(d.rh,0);$('lux').textContent=fmt(d.lux,0);$('pres').textContent=d.presence?'มี':'ไม่มี';}
+    try{onMessage(topic,buf);}
+    catch(err){try{log(String(topic).split('/').slice(1).join('/').slice(0,48),'err','ข้อมูลผิดรูปแบบ');}catch(e){}}
   });
 });
+applyTheme();
 </script>
 </body>
 </html>
