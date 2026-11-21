@@ -1,20 +1,38 @@
 // MozTrap sensor node (ESP32-S3)
-// Sends a message to the gateway every 2 s over ESP-NOW and waits for an ACK with the same seq;
-// retries up to 3 times (E4). Temperature = DS18B20 probe on GPIO7 (non-blocking conversion).
-// Sound level = INMP441 I2S mic (RMS dBFS), later the input of the TinyML mosquito classifier.
+// Listens with an INMP441 mic and runs the Edge Impulse mosquito model on the board (E7).
+// Three FreeRTOS tasks (E1):
+//   audio     prio 4  I2S mic -> stream buffer. Highest: a missed sample is gone for good.
+//   inference prio 2  every 500 ms, model on the last 1 s of audio -> detections queue.
+//   comms     prio 1  ESP-NOW to the gateway: detections right away, telemetry every 2 s,
+//                     ACK + retry up to 3 times (E4). Lowest: a message sent 100 ms late is harmless.
+// Temperature = DS18B20 probe on GPIO7 (non-blocking conversion).
+#define EI_CLASSIFIER_SLICES_PER_MODEL_WINDOW 2   // 1 s model window / 2 = run every 500 ms
+#include <MozTrap_inferencing.h>
 #include <WiFi.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <ESP_I2S.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <freertos/stream_buffer.h>
 #include "msg.h"
 #include "secrets.h"
+
+#define DETECT_THRESHOLD   0.8f    // model score that counts as "mosquito"
+#define DETECT_IN_A_ROW    2       // windows in a row above the threshold -> detection
+#define DETECT_COOLDOWN_MS 10000   // one detection per 10 s (later: the fan's 10 s suction run)
+#define TELEMETRY_MS       2000
+#define GAIN               1       // raise to 4 or 8 if mosquito sounds score low on the real mic
 
 static uint32_t seq = 0, sentOk = 0, sentFail = 0;
 static volatile uint32_t lastAck = 0;
 static uint8_t channel = ESPNOW_CHANNEL;   // follows the gateway's Wi-Fi channel
 static int lostInRow = 0;
+
+static StreamBufferHandle_t audioStream;   // audio task -> inference task (raw 16-bit PCM)
+static QueueHandle_t detections;           // inference task -> comms task (confidence of each detection)
+static volatile float soundDbfs = NAN;     // written by audio task, read by comms task
+static volatile uint32_t samplesDropped = 0;
 
 // Gateway's channel = its router/hotspot channel, which can change. After 5 lost messages in a row,
 // hop to the next channel (1..13) until ACKs come back.
@@ -32,28 +50,10 @@ DallasTemperature ds(&oneWire);
 #define I2S_SCK 4
 #define I2S_WS  5
 #define I2S_SD  6
-#define MIC_RATE 16000
 I2SClass i2s;
 static bool micOk = false;
 
-// Reads 512 samples (~32 ms) and returns RMS level in dBFS (24-bit full scale).
-float readSoundDbfs() {
-  if (!micOk) return NAN;
-  static int32_t buf[512];
-  size_t bytes = i2s.readBytes((char *)buf, sizeof(buf));
-  int n = bytes / 4;
-  if (n == 0) return NAN;
-  double mean = 0;
-  for (int i = 0; i < n; i++) mean += (buf[i] >> 8);        // 24-bit sample in top bits
-  mean /= n;
-  double acc = 0;
-  for (int i = 0; i < n; i++) { double v = (buf[i] >> 8) - mean; acc += v * v; }   // remove DC
-  double rms = sqrt(acc / n);
-  if (rms < 1) return -120.0f;                                // all zeros: check wiring / L/R pin
-  return 20.0f * log10(rms / 8388608.0);
-}
-
-// Returns last conversion result and starts the next one (12-bit needs ~750 ms; loop period is 2 s).
+// Returns last conversion result and starts the next one (12-bit needs ~750 ms; called every 2 s).
 float readTempC() {
   float t = ds.getTempCByIndex(0);
   ds.requestTemperatures();
@@ -85,16 +85,131 @@ bool sendWithRetry(Msg &m) {
   return false;
 }
 
+// ---------------------------------------------------------------- audio task
+// Reads the mic nonstop and pushes 16-bit samples into the stream buffer.
+// Same scaling as tests/ei_test: top 16 bits of the 24-bit sample, DC removed.
+void audioTask(void *) {
+  static int32_t raw[256];
+  static int16_t pcm[256];
+  float prevX = 0, prevY = 0;   // DC blocker state
+  double acc = 0;               // for the dBFS level shown on the dashboard
+  uint32_t n = 0;
+  for (;;) {
+    size_t got = i2s.readBytes((char *)raw, sizeof(raw)) / 4;
+    if (got == 0) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
+    for (size_t i = 0; i < got; i++) {
+      float x = (float)(raw[i] >> 8);        // 24-bit sample in the top bits
+      float y = x - prevX + 0.995f * prevY;  // high-pass: removes the mic's DC offset
+      prevX = x;
+      prevY = y;
+      acc += (double)y * y;
+      n++;
+      int32_t s = (int32_t)(y / 256.0f) * GAIN;
+      pcm[i] = (int16_t)constrain(s, -32768, 32767);
+    }
+    size_t bytes = got * sizeof(int16_t);
+    if (xStreamBufferSend(audioStream, pcm, bytes, 0) < bytes) samplesDropped += got;   // inference fell behind
+    if (n >= 8000) {   // refresh the level every 0.5 s
+      double rms = sqrt(acc / n);
+      soundDbfs = rms < 1 ? -120.0f : 20.0f * log10(rms / 8388608.0);
+      acc = 0;
+      n = 0;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- inference task
+static int16_t slice[EI_CLASSIFIER_SLICE_SIZE];   // 0.5 s of new audio per model run
+
+static int getSlice(size_t offset, size_t length, float *out) {
+  numpy::int16_to_float(&slice[offset], out, length);
+  return 0;
+}
+
+// Index of the "Mosquito" label, so a retrained model with a different label order still works.
+static int mosquitoIndex() {
+  for (int i = 0; i < EI_CLASSIFIER_LABEL_COUNT; i++)
+    if (strcmp(ei_classifier_inferencing_categories[i], "Mosquito") == 0) return i;
+  return 0;
+}
+
+void inferenceTask(void *) {
+  const int mi = mosquitoIndex();
+  int inARow = 0;
+  uint32_t lastDetect = 0;
+  bool detectedOnce = false;
+  run_classifier_init();
+  for (;;) {
+    // Wait for a full slice; the model keeps the previous slice, so each run sees the last 1 s.
+    size_t want = sizeof(slice), got = 0;
+    while (got < want) got += xStreamBufferReceive(audioStream, (uint8_t *)slice + got, want - got, portMAX_DELAY);
+
+    signal_t signal;
+    signal.total_length = EI_CLASSIFIER_SLICE_SIZE;
+    signal.get_data = &getSlice;
+    ei_impulse_result_t result = {0};
+    if (run_classifier_continuous(&signal, &result, false) != EI_IMPULSE_OK) continue;
+
+    float mosq = result.classification[mi].value;
+    inARow = mosq > DETECT_THRESHOLD ? inARow + 1 : 0;
+    Serial.printf("mosquito %.2f  dsp %d ms  nn %d ms\n", mosq, result.timing.dsp, result.timing.classification);
+
+    bool cooled = !detectedOnce || millis() - lastDetect >= DETECT_COOLDOWN_MS;
+    if (inARow >= DETECT_IN_A_ROW && cooled) {
+      detectedOnce = true;
+      lastDetect = millis();
+      inARow = 0;
+      Serial.printf(">>> MOSQUITO detected (%.2f)\n", mosq);
+      xQueueSend(detections, &mosq, 0);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- comms task
+void sendMsg(uint8_t event, float confidence, float tempC) {
+  Msg m = {};
+  m.type = MSG_DATA;
+  m.event = event;
+  m.seq = ++seq;
+  strncpy(m.node_id, NODE_ID, sizeof(m.node_id) - 1);
+  m.temp_c = tempC;          // NaN -> gateway publishes null
+  m.confidence = confidence;
+  m.sound_dbfs = soundDbfs;
+  bool ok = sendWithRetry(m);
+  ok ? sentOk++ : sentFail++;
+  lostInRow = ok ? 0 : lostInRow + 1;
+  Serial.printf("seq %lu  %s  temp %.1f C  sound %.1f dBFS  %s  (ok %lu / fail %lu, audio dropped %lu)\n",
+                (unsigned long)m.seq, event == EV_DETECT ? "DETECT" : "telemetry", m.temp_c, m.sound_dbfs,
+                ok ? "ACK" : "LOST", (unsigned long)sentOk, (unsigned long)sentFail, (unsigned long)samplesDropped);
+  if (lostInRow >= 5) { lostInRow = 0; setChannel(channel % 13 + 1); }
+}
+
+void commsTask(void *) {
+  float tempC = NAN;
+  uint32_t nextTelemetry = millis();
+  for (;;) {
+    int32_t left = (int32_t)(nextTelemetry - millis());
+    float conf;
+    if (xQueueReceive(detections, &conf, left > 0 ? pdMS_TO_TICKS(left) : 0) == pdTRUE) {
+      sendMsg(EV_DETECT, conf, tempC);   // detection goes out right away
+    } else {
+      tempC = readTempC();
+      sendMsg(EV_TELEMETRY, 0, tempC);
+      nextTelemetry = millis() + TELEMETRY_MS;
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(1500);
   ds.begin();
   ds.setWaitForConversion(false);
   Serial.printf("DS18B20 found: %d\n", ds.getDeviceCount());
-  i2s.setPins(I2S_SCK, I2S_WS, -1, I2S_SD);
-  micOk = i2s.begin(I2S_MODE_STD, MIC_RATE, I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO, I2S_STD_SLOT_LEFT);
-  Serial.printf("INMP441 I2S %s\n", micOk ? "ok" : "FAILED");
   ds.requestTemperatures();
+  i2s.setPins(I2S_SCK, I2S_WS, -1, I2S_SD);
+  micOk = i2s.begin(I2S_MODE_STD, EI_CLASSIFIER_FREQUENCY, I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO, I2S_STD_SLOT_LEFT);
+  Serial.printf("INMP441 I2S %s\n", micOk ? "ok" : "FAILED");
   WiFi.mode(WIFI_STA);
   setChannel(ESPNOW_CHANNEL);
   Serial.printf("Node %s  MAC %s\n", NODE_ID, WiFi.macAddress().c_str());
@@ -105,22 +220,18 @@ void setup() {
   peer.channel = 0;   // 0 = whatever channel the radio is on now (lets us hop)
   peer.encrypt = false;
   esp_now_add_peer(&peer);
+
+  audioStream = xStreamBufferCreate(2 * sizeof(slice), 1);   // room for 1 s if inference runs late
+  detections = xQueueCreate(4, sizeof(float));
+
+  // Audio and inference share core 1; Wi-Fi/ESP-NOW live on core 0 with the comms task.
+  if (micOk) {
+    xTaskCreatePinnedToCore(audioTask, "audio", 4096, nullptr, 4, nullptr, 1);
+    xTaskCreatePinnedToCore(inferenceTask, "inference", 16384, nullptr, 2, nullptr, 1);
+  }
+  xTaskCreatePinnedToCore(commsTask, "comms", 4096, nullptr, 1, nullptr, 0);
 }
 
 void loop() {
-  Msg m = {};
-  m.type = MSG_DATA;
-  m.event = EV_TELEMETRY;
-  m.seq = ++seq;
-  strncpy(m.node_id, NODE_ID, sizeof(m.node_id) - 1);
-  m.temp_c = readTempC();   // NaN -> gateway publishes null
-  m.confidence = 0;
-  m.sound_dbfs = readSoundDbfs();
-  bool ok = sendWithRetry(m);
-  ok ? sentOk++ : sentFail++;
-  lostInRow = ok ? 0 : lostInRow + 1;
-  Serial.printf("seq %lu  temp %.1f C  sound %.1f dBFS  %s  (ok %lu / fail %lu)\n", (unsigned long)m.seq, m.temp_c, m.sound_dbfs,
-                ok ? "ACK" : "LOST", (unsigned long)sentOk, (unsigned long)sentFail);
-  if (lostInRow >= 5) { lostInRow = 0; setChannel(channel % 13 + 1); }
-  delay(2000);
+  vTaskDelete(nullptr);   // all work happens in the tasks above
 }
