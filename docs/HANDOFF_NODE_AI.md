@@ -17,7 +17,7 @@
 
 ## ⚠️ สิ่งที่ต้องรู้ก่อน
 
-1. **งานทั้งหมดอยู่บน branch `node-tinyml`** ไม่ใช่ `main`
+1. **merge เข้า `main` แล้ว (29 พ.ย.)** — `node/node.ino` บน `main` คือตัวที่มี AI แล้ว ไม่ใช่ตัวเดิมที่ใช้อัดคลิป checkpoint
 2. **ต้องมี `build_opt.h` ข้าง `.ino` ที่ใช้โมเดลเสมอ** — ปิด ESP-NN ถ้าหาย โมเดลจะตอบยุง 1.00 กับทุกอย่าง (ดู `ai/audio/README.md`)
 3. โมเดลอยู่ใน repo แล้วที่ **`ai/audio/ei-moztrap-arduino-1.0.6.zip`** — ลงด้วย Add .ZIP Library
 4. **AI บนบอร์ดใช้งานได้แล้ว (29 พ.ย.)** — เงียบ/พูด/ปรบมือไม่ตรวจผิด, เปิดเสียงยุงจ่อไมค์ขึ้น `MOSQUITO detected` (ผู้ใช้ทดสอบเอง "พอได้อยู่") แต่**ยังไม่มีพัดลม/เซอร์โวในโค้ด**
@@ -36,7 +36,7 @@
 
 ---
 
-## ไฟล์บน branch `node-tinyml`
+## ไฟล์ของงาน node + AI
 
 | ไฟล์ | คืออะไร | สถานะ |
 |---|---|---|
@@ -90,7 +90,7 @@
 
 ## เพื่อนต้องทำอะไรถึงจะใช้งานได้
 
-1. `git fetch && git switch node-tinyml`
+1. `git pull` บน `main`
 2. ลงโมเดลจาก `ai/audio/ei-moztrap-arduino-1.0.6.zip` (Add .ZIP Library)
 3. arduinoFFT ถ้าจะใช้ `tests/fft_test`
 4. `pip install -r requirements.txt` ถ้าจะใช้ `tools/record_wav.py` (เพิ่ม pyserial)
@@ -116,7 +116,7 @@
    - state machine: ฟัง → เจอยุง → เปิดฝา + พัดลมแรง 10 วิ → ปิดฝา → รอเงียบ 1 วิ → ฟังต่อ (**หยุดฟังตอนพัดลมแรง**) · บูตมาทุกอย่างปิด
 2. ทดสอบ `tests/mic_record` ตัวใหม่ → อัด Noise ห้องจริง + เสียงยุงจากลำโพงผ่าน INMP441 → เทรนใหม่
 3. วัดผลส่วน D ของ `docs/AI_TESTING.md`
-4. คุยกับ Chawanwat เรื่อง merge `node-tinyml` เข้า `main` และงาน 2 (FFT fields ใน `msg.h`)
+4. คุยกับ Chawanwat เรื่องงาน 2 (FFT fields ใน `msg.h`) — ต้องแก้ทั้งสองฝั่งพร้อมกัน
 
 ## Milestone
 
