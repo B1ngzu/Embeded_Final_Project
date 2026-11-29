@@ -38,7 +38,8 @@
 
 - Arduino IDE **2.3.11** (ตัว stable — **ห้ามใช้ตัว Nightly**)
 - ESP32 core 3.3.x
-- ไลบรารีใน `C:\Arduino\libraries`: `arduinoFFT`, `OneWire`, `DallasTemperature`, **`MozTrap_inferencing`** (โมเดล v1.0.6)
+- ไลบรารีใน `C:\Arduino\libraries`: `arduinoFFT`, `OneWire`, `DallasTemperature`, **`MozTrap_inferencing`** (โมเดล v1.0.6 — ลงจาก `ai/audio/ei-moztrap-arduino-1.0.6.zip` ดู `ai/audio/README.md`)
+- **`build_opt.h` ต้องอยู่ข้าง `node.ino` และ `ei_test.ino`** — ปิด ESP-NN ถ้าหาย โมเดลจะตอบยุง 1.00 กับทุกอย่าง
 
 > ถ้าเครื่องอื่น ไลบรารีต้องอยู่ใน path ที่**ไม่มีภาษาไทย** ไม่งั้นคอมไพล์ไม่ผ่าน
 > (Arduino IDE → File → Preferences → Sketchbook location)
@@ -55,6 +56,8 @@
 **ถ้า Serial Monitor เป็นตัวอักษรขยะหรือว่างเปล่า** → กดปุ่ม RST บนบอร์ด ถ้าเห็นข้อความบูต (`ESP-ROM:esp32s3...`) แต่ไม่มีข้อความจากโปรแกรม = ตั้ง USB CDC On Boot ผิด สลับค่าแล้ว upload ใหม่
 
 Serial Monitor ตั้งที่ **115200 baud** ทุกส่วน
+
+**เลขพอร์ตเปลี่ยนตามช่องที่เสียบ** (บอร์ด node บนเครื่อง Ken: ช่อง COM = COM5, ช่อง USB = COM6) — ย้ายสายแล้วต้องเลือกพอร์ตใน IDE ใหม่ทุกครั้ง ถ้า Serial Monitor ว่างเปล่า เช็กเรื่องนี้ก่อน
 
 ---
 

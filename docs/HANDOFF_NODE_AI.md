@@ -1,26 +1,26 @@
-# MozTrap: Handoff งาน Node + AI (สถานะ ณ 21 พ.ย. 2026)
+# MozTrap: Handoff งาน Node + AI (สถานะ ณ 29 พ.ย. 2026)
 
-> สำหรับ Claude Code บนเครื่องใหม่ — อ่านไฟล์นี้ก่อนเริ่มงาน แล้วอ่าน `docs/HANDOFF.md` (ของ Chawanwat) กับ `docs/AI_TESTING.md` ประกอบ
+> สำหรับ Claude Code หรือเพื่อนในทีมที่จะทำต่อ — อ่านไฟล์นี้ก่อน แล้วอ่าน `docs/HANDOFF.md` (ของ Chawanwat), `docs/AI_TESTING.md` และ `ai/audio/README.md` ประกอบ
 
 ## ผู้ใช้และกฎการทำงาน
 
 - ผู้ใช้คือ **Ken (นภา, GitHub `B1ngzu`)** — Embedded Developer ฝั่ง **Sensor Node + AI** รับผิดชอบ E1 (RTOS), E2 (ISR), E7 (on-device AI) และ AI ปิด loop (M4)
-- ตอบ**ภาษาไทย สั้น ตรงประเด็น** ศัพท์เทคนิคใช้อังกฤษ
-- **ห้ามอ่าน ส่ง หรือ commit** `.env` และ `*/secrets.h` (มีรหัสผ่านจริง) — ใช้ `secrets.example.h` แทน
-- **commit / push เฉพาะเมื่อผู้ใช้สั่ง** และก่อน commit ทำ `docs/CHECKSHEET.md` ข้อ 8 ทุกครั้ง
-- วิธีทำงานที่ผู้ใช้ต้องการ:
-  - **เขียนโค้ด:** บอก assumption ก่อน, เขียนเท่าที่จำเป็น, แก้เฉพาะจุดตาม style เดิม, ตั้งเกณฑ์ที่ตรวจได้แล้ววนจนผ่าน
-  - **ดีบัก:** repro ให้ได้ก่อน → หา fail path → พยายามล้มสมมติฐานก่อนทดสอบ → จดผลทุกรอบแล้วเทียบกัน (อย่าเสนอวิธีแก้ก่อนมี repro)
+- ตอบ**ภาษาไทย สั้น ตรงประเด็น** ศัพท์เทคนิคใช้อังกฤษ · เรียกบอร์ดว่า **บอร์ด node / บอร์ด gateway** (ไม่ใช่ A / B)
+- **ห้ามอ่าน ส่ง หรือ commit** `.env` และ `*/secrets.h` — ใช้ `secrets.example.h` แทน
+- **commit / push เฉพาะเมื่อผู้ใช้สั่ง** ก่อน commit ทำ `docs/CHECKSHEET.md` ข้อ 8 ทุกครั้ง · **ห้ามใส่ `Co-Authored-By: Claude`** ใน commit
+- **เขียนโค้ด:** บอก assumption ก่อน, เขียนเท่าที่จำเป็น, แก้เฉพาะจุด, ตั้งเกณฑ์ที่ตรวจได้แล้ววนจนผ่าน
+- **ดีบัก:** repro ให้ได้ก่อน → หา fail path → พยายามล้มสมมติฐานก่อน → จดผลทุกรอบแล้วเทียบกัน
 - ผู้ใช้ต้องอธิบายโค้ดของตัวเองได้ตอน Q&A รายคน — อธิบายเหตุผลเป็นภาษาคนเสมอ
+- ไม่ต้องวางแผนให้รันทิ้งไว้ข้ามคืน (ผู้ใช้ไม่เสียบวงจรทิ้งไว้ตอนนอน)
 
 ---
 
 ## ⚠️ สิ่งที่ต้องรู้ก่อน
 
-1. **งานทั้งหมดในไฟล์นี้อยู่บน branch `node-tinyml`** ไม่ใช่ `main` — `main` เก็บโค้ดเดิมที่ทีมใช้อัดคลิป checkpoint
-2. **ไลบรารีโมเดล `MozTrap_inferencing` ไม่ได้อยู่ใน git** ต้องโหลดใหม่จาก Edge Impulse (ดูหัวข้อ Toolchain)
-3. **checkpoint (ศ. 20 พ.ย.) เลยมาแล้ว** — ยังไม่รู้ว่าทีมส่งแล้วหรือยัง ถามผู้ใช้ก่อน
-4. **ยังไม่มีโค้ด AI ตัวไหนเคยรันบนบอร์ดจริง** — คอมไพล์ผ่านอย่างเดียว
+1. **งานทั้งหมดอยู่บน branch `node-tinyml`** ไม่ใช่ `main`
+2. **ต้องมี `build_opt.h` ข้าง `.ino` ที่ใช้โมเดลเสมอ** — ปิด ESP-NN ถ้าหาย โมเดลจะตอบยุง 1.00 กับทุกอย่าง (ดู `ai/audio/README.md`)
+3. โมเดลอยู่ใน repo แล้วที่ **`ai/audio/ei-moztrap-arduino-1.0.6.zip`** — ลงด้วย Add .ZIP Library
+4. **AI บนบอร์ดใช้งานได้แล้ว (29 พ.ย.)** — เงียบ/พูด/ปรบมือไม่ตรวจผิด, เปิดเสียงยุงจ่อไมค์ขึ้น `MOSQUITO detected` (ผู้ใช้ทดสอบเอง "พอได้อยู่") แต่**ยังไม่มีพัดลม/เซอร์โวในโค้ด**
 
 ---
 
@@ -28,135 +28,100 @@
 
 | ขั้น | งาน | สถานะ |
 |---|---|---|
-| 1 | FFT baseline | ✅ `tests/fft_test` รันบนบอร์ดแล้ว — **เหลือวัดเสียงพื้นหลังในห้องเงียบ** |
-| 2 | เก็บ dataset | 🔶 ใช้ข้อมูลสาธารณะ + Noise ที่อัดด้วยมือถือ — **ยังไม่ได้อัดผ่าน INMP441 และเสียงยุงน้อยเกิน** |
-| 3 | เทรน Edge Impulse | 🔶 ได้โมเดล v1.0.6 แล้ว ยังมีจุดอ่อน (ดูด้านล่าง) |
-| 4 | ฝังโมเดลลง node | 🔶 `node/node.ino` ตัวใหม่ คอมไพล์ผ่าน — **ยังไม่ได้ทดสอบบนบอร์ด และยังไม่มีพัดลม/เซอร์โว/ฮีตเตอร์** |
+| 1 | FFT baseline | ✅ `tests/fft_test` |
+| 2 | เก็บ dataset | 🔶 ข้อมูลสาธารณะ + Noise จากมือถือ · ยังไม่ได้อัดผ่าน INMP441 · เสียงยุงยังน้อย (~3 นาที) |
+| 3 | เทรน Edge Impulse | ✅ v1.0.6 ใช้งานได้บนบอร์ด (หลังปิด ESP-NN) |
+| 4 | ฝังโมเดลลง node | 🔶 ฟัง + AI + ส่ง `EV_DETECT` ✅ · **พัดลม / เซอร์โว / ฮีตเตอร์ / ISR ยังไม่มี** |
 | 5 | วัดผลใส่รายงาน | ⬜ ตารางเปล่ารออยู่ใน `docs/AI_TESTING.md` ส่วน D |
 
 ---
 
-## ไฟล์ที่ทำบน branch `node-tinyml`
+## ไฟล์บน branch `node-tinyml`
 
 | ไฟล์ | คืออะไร | สถานะ |
 |---|---|---|
-| `tests/fft_test/fft_test.ino` | FFT 1024 จุด + Hann → `peak_hz`, `mosq_ratio` (พลังงาน 350–800 Hz / ทั้งหมด), DETECT ถ้า ratio > 0.4 และ peak ในช่วงนั้น 3 เฟรมติด | รันบนบอร์ดแล้ว fft ใช้ 6.6 ms |
-| `tests/ei_test/ei_test.ino` | อัด 1 วิ → `run_classifier()` → พิมพ์คะแนน + `dsp_ms` / `nn_ms` | คอมไพล์ผ่าน (flash 28%, RAM 18%) |
-| `node/node.ino` | firmware โหนดตัวใหม่ (ดูด้านล่าง) | คอมไพล์ผ่าน (flash 76% ของ partition 1.25 MB, RAM 20%) |
-| `docs/AI_TESTING.md` | คู่มือทดสอบ A–D ทีละขั้น พร้อมตารางเก็บผล | |
+| `node/node.ino` + `build_opt.h` | firmware โหนด (ดูด้านล่าง) | ✅ ทดสอบบนบอร์ดแล้ว |
+| `ai/audio/` | โมเดล zip + วิธีลง | ✅ |
+| `tests/fft_test` | FFT → `peak_hz`, `mosq_ratio` | ✅ |
+| `tests/ei_test` + `build_opt.h` | โมเดลอย่างเดียว พิมพ์คะแนน + `dbfs` + `peak` | ⚠️ แก้แล้ว ยังไม่ได้รันหลังแก้ |
+| `tests/ei_selftest` | ให้โมเดลทายเสียงสังเคราะห์ (เงียบ/ซ่า/โทน) — **ใช้เช็กทุกครั้งที่ลงโมเดลใหม่** | ✅ ตัวนี้จับบั๊ก ESP-NN ได้ |
+| `tests/mic_diag` | ระดับเสียงก่อน/หลังฟิลเตอร์ 200 Hz ทุก 0.25 วิ | ✅ |
+| `tests/mic_record` + `tools/record_wav.py` | อัดเสียง 5 วิในบอร์ด → ส่ง base64 ที่ 115200 → WAV | ⚠️ เวอร์ชันนี้ยังไม่ได้ทดสอบ |
+| `docs/AI_TESTING.md` | คู่มือทดสอบ A–D | |
+| `docs/OVERNIGHT_REPORT.md` | บันทึกการไล่หาบั๊ก 23–25 พ.ย. | |
 
-### `node/node.ino` ตัวใหม่
+### `node/node.ino`
 
-3 FreeRTOS task (E1):
+3 FreeRTOS task + mutex:
 
-| Task | Core | Priority | หน้าที่ |
+| Task | Core | Prio | หน้าที่ |
 |---|---|---|---|
-| `audio` | 1 | 4 | I2S → DC blocker → 16-bit (บิตบนของค่า 24 บิต × `GAIN`) → `xStreamBufferSend` · คำนวณ dBFS ทุก 0.5 วิ |
-| `inference` | 1 | 2 | รอ slice 8000 samples (0.5 วิ) → `run_classifier_continuous()` (`EI_CLASSIFIER_SLICES_PER_MODEL_WINDOW 2`) → Mosquito > 0.8 สองครั้งติด = detect, cooldown 10 วิ → `xQueueSend(detections)` |
-| `comms` | 0 | 1 | รอ queue พร้อม timeout 2 วิ: มี detect → ส่ง `EV_DETECT` ทันที / หมดเวลา → telemetry · `sendWithRetry` (3 × 250 ms), สลับ channel เมื่อหาย 5 ครั้งติด |
+| `audio` | 1 | 4 | I2S → **high-pass 200 Hz** (Butterworth อันดับ 4) → 16-bit × `GAIN` → stream buffer · dBFS ทุก 0.5 วิ |
+| `inference` | 1 | 2 | ทุก 0.5 วิ `run_classifier_continuous()` (slices = 2) → Mosquito > 0.8 สองครั้งติด = detect, cooldown 10 วิ → queue |
+| `comms` | 0 | 1 | detect → `EV_DETECT` ทันที / ทุก 2 วิ telemetry · ACK + retry 3 ครั้ง · สลับ channel เมื่อหาย 5 ครั้งติด |
 
-- ไม่ได้แก้ `msg.h` หรือ `gateway.ino` เลย — ใช้ `EV_DETECT` + `confidence` ที่มีอยู่ gateway ส่งต่อไป `moztrap/<node>/event` และ dashboard นับ "ยุงที่ตรวจพบ" เอง
-- Serial พิมพ์ `audio dropped` ไว้จับกรณี inference ช้ากว่า 0.5 วิ
-- ค่าปรับได้ด้านบนไฟล์: `DETECT_THRESHOLD`, `DETECT_IN_A_ROW`, `DETECT_COOLDOWN_MS`, `GAIN`
-
----
-
-## โมเดล Edge Impulse
-
-- โปรเจกต์ **`B1ngzu / MozTrap`** (id 1167820) บัญชี Edge Impulse ของ Ken — clone มาจาก public project 66054 (Shankar-16, BSD-3 ต้องอ้างอิงในรายงาน)
-- Impulse: 16 kHz, window 1000 ms, stride 500 ms, MFE (40 × 99 = 3,960 features) → 1D CNN เล็ก (conv 8 → 16 + dropout 0.25), 100 epochs, lr 0.005
-- Deploy: Arduino library, **Quantized (int8) + EON Compiler** — ประมาณการบน ESP32: MFE 422 ms, NN 12 ms, NN RAM 10.6 KB, flash 31 KB
-- Labels: `Mosquito`, `Noise`
-- ไลบรารีล่าสุด: **v1.0.6** (`ei-moztrap-arduino-1.0.6-...zip`)
-
-### ประวัติการเทรน (ชุด test เดิมทุกรอบ เทียบกันได้)
-
-| รอบ | สิ่งที่เปลี่ยน | Accuracy | Mosquito ถูก | Noise ถูก |
-|---|---|---|---|---|
-| 1 | ข้อมูลเดิม (~10 นาที) | 94.7% | 89.0% | 100% |
-| 2 | + Noise ปรบมือ/พูด/แอร์ (มือถือ) | 93.8% | 86.3% | 97.8% |
-| 3 | + Noise ต่อเนื่องเพิ่ม | 91.0% | 78.1% | 97.8% |
-
-v1.0.6 build หลังจากนั้น — ผู้ใช้ทดสอบผ่านมือถือ (Deployment → QR) แล้ว "ค่อนข้างโอเค" กับ เงียบ / ยุง / เสียงอื่น
-
-### จุดอ่อนที่เจอแล้ว
-
-- **ทางลัดของโมเดล:** รอบแรกจำว่า "เสียงดัง = ยุง" (ปรบมือได้ Mosquito 1.00) · รอบต่อมาจำว่า "พลังงานต่อเนื่องช่วง ~300–1000 Hz = ยุง" (ปรบมือรัว ๆ ยังโดน แต่พัดลมไม่โดน)
-- **ข้อมูลไม่สมดุล:** Noise ~13 นาที vs Mosquito ~3 นาที → ยิ่งเติม Noise ยิ่งพลาดยุง · ยังไม่ได้ลองติ๊ก **Auto-weight classes**
-- **ชุด test มีแค่ 3 ไฟล์ยุง** และความผิดพลาดเกือบทั้งหมดมาจากไฟล์ **M8**
-- **ไมค์โน้ตบุ๊ก Acer ตัดเสียงรบกวน** (PurifiedVoice / browser noise suppression) — ห้ามใช้อัด dataset โดยเฉพาะเสียงยุง
-- **Safari บน iPhone** อัดคลิปยาวแล้ว fail to upload / หายถ้าสลับแอป — ใช้คลิป ≤ 30 วิ เปิดเสียงจากเครื่องอื่น
-- **ลำโพงมือถือ**ดังกว่ายุงจริงและเล่น 400–600 Hz ได้ไม่ดี — ผลทดสอบด้วยลำโพงต้องเขียนข้อจำกัดในรายงาน
-- กฎ FFT เป็น threshold ตายตัว **ไม่นับเป็น AI** ตามโจทย์ ใช้เป็น baseline / ตาข่ายกันอีกชั้นได้เท่านั้น
+- `logLine()` + mutex `logLock` — ทุก task พิมพ์ Serial ทีละบรรทัด (เคยตีกัน)
+- ฟิลเตอร์ 200 Hz ตัดเสียงหึ่งแอร์ (<100 Hz) ที่เคยกินพลังงาน >90% ของสัญญาณ — โค้ดชุดเดียวกันอยู่ใน `node`, `ei_test`, `mic_record`, `mic_diag` ต้องแก้ให้ตรงกันทุกที่
+- ไม่ได้แก้ `msg.h` / `gateway.ino` — gateway กับ dashboard ใช้ได้เลย
+- เวลาบนบอร์ด: dsp ~28 ms + nn ~66 ms ต่อรอบ 500 ms, `audio dropped` = 0
 
 ---
 
-## ฮาร์ดแวร์ (ทั้งสองบอร์ดอยู่กับ Ken)
+## สิ่งที่เรียนรู้ (สำคัญสำหรับรายงาน + Q&A)
 
-| บอร์ด | MAC | สถานะล่าสุด |
+1. **ESP-NN ทำให้โมเดลบนบอร์ดผิด** — ความเงียบสนิท (ศูนย์ล้วน) ได้ Mosquito 1.00, ปิดแล้วได้ 0.02 · ไม่ได้หาต่อว่าผิดที่ kernel ไหน
+2. **ไมค์ต่อถูก** (ช่องขวาเป็น 0, ปรบมือขึ้นถึง −16 dBFS) แต่**เสียงหึ่งแอร์ดังกว่าเสียงพูดเกือบ 20 dB** → ฟิลเตอร์ 200 Hz แก้ได้ (เงียบ −45 → −56 dBFS)
+3. **MFE ใน Edge Impulse ตั้ง low frequency 300 Hz** อยู่แล้ว — เสียงหึ่งแอร์ไม่ได้กวนโมเดลโดยตรง
+4. **การส่งข้อมูลดิบ 921600 baud บนบอร์ดนี้บางครั้งค้างแล้วส่งข้อมูลเดิมซ้ำไม่หยุด** — สาเหตุยังไม่รู้ จึงเปลี่ยนตัวอัดเสียงเป็นอัดในบอร์ดก่อนแล้วส่งเป็นตัวหนังสือ 115200
+5. **โมเดลเคยเรียนทางลัด** "เสียงดัง = ยุง" แล้ว "พลังงานต่อเนื่องช่วง 300–1000 Hz = ยุง" → เติม Noise ที่ดังและต่อเนื่องแก้ได้บางส่วน แต่ยิ่งเติม Noise ยุงยิ่งทายถูกน้อยลง (ข้อมูลไม่สมดุล)
+
+---
+
+## ฮาร์ดแวร์
+
+| บอร์ด | MAC | หมายเหตุ |
 |---|---|---|
-| **A — node** | `d8:85:ac:d5:07:5c` | INMP441 ต่อแล้ว · firmware ล่าสุดที่ลงคือ `tests/fft_test` · flash ผ่านช่อง **COM** (`CDCOnBoot=default`) |
-| **B — gateway** | `d8:85:ac:d4:ea:30` | Chawanwat flash `gateway.ino` ไว้แล้ว แบบ **`CDCOnBoot=cdc`** → ข้อความ Serial ออก**ช่อง USB** ถ้าเสียบช่อง COM จะเห็นแค่ข้อความบูต · **ยังไม่รู้ว่าตั้ง Wi-Fi ไว้กับฮอตสปอตชื่ออะไร — ถาม Chawanwat** |
+| **node** | `d8:85:ac:d5:07:5c` | INMP441 + DS18B20 ต่อแล้ว · ช่อง COM = COM5 (FTDI), ช่อง USB = COM6 · ตอนนี้มี `node.ino` (ปิด ESP-NN) แต่ใช้ secrets ตัวอย่าง → ส่งหา gateway ไม่ได้ ต้อง upload จากโฟลเดอร์ `node/` ที่มี `secrets.h` จริงถ้าจะต่อ gateway |
+| **gateway** | `d8:85:ac:d4:ea:30` | Chawanwat flash ไว้ (`CDCOnBoot=cdc` → log ออกช่อง USB) |
 
-- เช็กว่าบอร์ด B ต่อ cloud ได้ไหม: เปิดฮอตสปอตชื่อเดียวกับที่ตั้งไว้ → dashboard ป้าย "เกตเวย์" ต้องเป็นออนไลน์ (ไม่ต้องย้ายสาย)
-- **อย่า flash ทับบอร์ด B** ถ้ายังไม่มี `gateway/secrets.h` (ต้องขอ `MQTT_PASSWORD` จาก Chawanwat ทางแชทส่วนตัว)
-- `node/secrets.h`: `GATEWAY_MAC` = MAC บอร์ด B, `ESPNOW_CHANNEL` = channel ที่ gateway พิมพ์ตอนบูต
-- DS18B20 ใช้บอร์ดโมดูลที่มี pull-up 4.7k แล้ว ต่อ DAT→GPIO7, VCC→**3V3**, GND (โพรบ: เหลือง=DAT, แดง=VCC, ดำ=GND)
+ขาที่ทีมกำหนด (ยังไม่ได้ต่อจริง): พัดลม PWM → GPIO15, TACH → GPIO16, เซอร์โว MG996R → GPIO17, ฮีตเตอร์ IRLZ44N → GPIO18, DS18B20 → GPIO7
 
 ---
 
-## Toolchain บน Mac
+## เพื่อนต้องทำอะไรถึงจะใช้งานได้
 
-1. ทำตาม `tools/setup_mac.sh` (arduino-cli + ESP32 core + ไลบรารีของทีม)
-2. ลงเพิ่มที่ setup_mac.sh ไม่มี:
-   ```bash
-   tools/bin/arduino-cli lib install arduinoFFT
-   ```
-3. **ไลบรารีโมเดล:** Edge Impulse → MozTrap → Deployment → Arduino library → Quantized (int8) → Build → ได้ zip แล้ว
-   ```bash
-   tools/bin/arduino-cli config set library.enable_unsafe_install true
-   tools/bin/arduino-cli lib install --zip-path ~/Downloads/ei-moztrap-arduino-*.zip
-   ```
-4. FQBN (เลือกตามช่องที่เสียบ):
-   - ช่อง COM: `esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=default`
-   - ช่อง USB: `esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=cdc`
-5. คอมไพล์ครั้งแรกที่มีไลบรารี Edge Impulse ใช้ **10–20 นาที** — รันแบบ background
-6. แนะนำตั้ง Partition Scheme เป็น **16M Flash (3MB APP/9.9MB FATFS)** เพราะ `node.ino` ใช้ไป 76% ของ partition เริ่มต้นแล้ว
-7. คอมไพล์ `node/` โดยไม่แตะ `secrets.h` จริง: copy โฟลเดอร์ไปที่อื่น แล้วใช้ `secrets.example.h` เป็น `secrets.h` ในสำเนา
+1. `git fetch && git switch node-tinyml`
+2. ลงโมเดลจาก `ai/audio/ei-moztrap-arduino-1.0.6.zip` (Add .ZIP Library)
+3. arduinoFFT ถ้าจะใช้ `tests/fft_test`
+4. `pip install -r requirements.txt` ถ้าจะใช้ `tools/record_wav.py` (เพิ่ม pyserial)
+5. คอมไพล์ครั้งแรก 10–20 นาที
 
 ---
 
-## บั๊กที่รู้แล้ว (ยังไม่แก้)
+## บั๊ก / เรื่องค้าง
 
-- **gateway ทิ้งข้อความทั้งหมดหลัง node รีบูต** — `seq` ของ node อยู่ใน RAM เริ่ม 1 ใหม่ แต่ `isDuplicate()` ใน `gateway.ino` จำ `lastSeq` เดิม (จำลองแล้ว: หลังรีบูต 500 ข้อความ ผ่าน 0) gateway ยังส่ง ACK ให้ node จึงไม่รู้ตัว · แก้ง่าย: ให้ `isDuplicate()` ถือว่า `seq == 1` = node บูตใหม่ → รีเซ็ต · เป็นไฟล์ของ Chawanwat ต้องคุยกันก่อน · ระหว่างนี้: รีเซ็ตบอร์ด B ทุกครั้งที่รีเซ็ตบอร์ด A
-- gateway ยังไม่มี store-and-forward (MQTT หลุด → ข้อความหาย) และยังไม่มีคำสั่ง lure กลับไป node
-- repo บน GitHub เป็น **private** — ต้องเปิด public หรือเชิญ TA ก่อนส่ง 8 ธ.ค. (M8)
+- **gateway ทิ้งข้อความทั้งหมดหลัง node รีบูต** (seq เริ่ม 1 ใหม่ แต่ `isDuplicate()` จำค่าเดิม) — ไฟล์ของ Chawanwat · ระหว่างนี้รีเซ็ตบอร์ด gateway ทุกครั้งที่รีเซ็ตบอร์ด node
+- gateway ยังไม่มี store-and-forward และคำสั่ง lure กลับไป node
+- repo เป็น **private** — ต้องเปิด public หรือเชิญ TA ก่อนส่ง 8 ธ.ค. (M8)
+- เสียงยุงในข้อมูลเทรนน้อย และยังไม่ได้อัดผ่านไมค์จริง
 
 ---
 
 ## ขั้นต่อไป (เรียงตามลำดับ)
 
-1. **ถามผู้ใช้ว่า checkpoint ส่งแล้วหรือยัง**
-2. **ทดสอบบนบอร์ดจริงตาม `docs/AI_TESTING.md`** ส่วน A → B → C · จดค่า `dsp` / `nn` จริง (ประมาณการ 422 ms ตึงกับรอบ 500 ms)
-3. **เขียนตัวอัดเสียงผ่านบอร์ด** (บอร์ดส่ง PCM ทาง Serial → Python บันทึก WAV 16 kHz) แล้วอัด dataset ผ่าน INMP441 ในตำแหน่งจริงของเครื่อง
-4. **เติมเสียงยุง** ให้ใกล้เคียง Noise (HumBugDB คัดเฉพาะยุงลาย แปลง 16 kHz) · ลอง Auto-weight classes
-5. **control task (task ที่ 4)** ตามขาในผังของทีม:
-   - พัดลม PWM 25 kHz → GPIO15 · TACH → GPIO16 (pull-up 4.7k, **ISR นับพัลส์ = E2**)
-   - เซอร์โว MG996R → GPIO17 · ฮีตเตอร์ IRLZ44N gate → GPIO18 · DS18B20 → GPIO7
-   - state machine: ฟัง → เจอยุง → เปิดฝา + พัดลมแรง 10 วิ → ปิดฝา → รอเงียบ 1 วิ → ฟังต่อ (**หยุดฟังตอนพัดลมแรง**)
-   - ความปลอดภัย: ฮีตเตอร์ตัดที่ > 40°C, DS18B20 อ่านไม่ได้ = ปิดฮีตเตอร์, timeout เซอร์โว, บูตมาทุกอย่างปิด
-6. ประสาน **งาน 2 ของ Chawanwat** (เพิ่ม `peak_hz`, `mosq_ratio`, `bands[8]` ใน `msg.h` ทั้งสองฝั่ง) — ใช้ FFT จาก `tests/fft_test` ได้เลย แต่แก้ `msg.h` ต้อง flash ใหม่ทั้งสองบอร์ด
-7. (ทางเลือก) ใช้ FFT เป็นตาข่ายกันอีกชั้นใน node: detect เมื่อโมเดล > 0.8 **และ** พลังงานกองที่ 350–800 Hz
+1. **control task (task ที่ 4)** — ต้องรู้ก่อนว่าต่อพัดลม/เซอร์โว/ฮีตเตอร์แล้วหรือยัง:
+   - พัดลม PWM 25 kHz (GPIO15) · **TACH → ISR นับพัลส์ = E2** (GPIO16, pull-up 4.7k)
+   - เซอร์โว MG996R (GPIO17, ไฟ 5V จาก LM2596 ห้ามดึงจากบอร์ด)
+   - ฮีตเตอร์ IRLZ44N (GPIO18) + DS18B20 คุม 35–37°C, **ตัดที่ > 40°C**, DS18B20 อ่านไม่ได้ = ปิด
+   - state machine: ฟัง → เจอยุง → เปิดฝา + พัดลมแรง 10 วิ → ปิดฝา → รอเงียบ 1 วิ → ฟังต่อ (**หยุดฟังตอนพัดลมแรง**) · บูตมาทุกอย่างปิด
+2. ทดสอบ `tests/mic_record` ตัวใหม่ → อัด Noise ห้องจริง + เสียงยุงจากลำโพงผ่าน INMP441 → เทรนใหม่
+3. วัดผลส่วน D ของ `docs/AI_TESTING.md`
+4. คุยกับ Chawanwat เรื่อง merge `node-tinyml` เข้า `main` และงาน 2 (FFT fields ใน `msg.h`)
 
----
-
-## Milestone ที่วางไว้
+## Milestone
 
 | ภายใน | งาน |
 |---|---|
-| 23 พ.ย. | FFT baseline ครบ (รวมวัดห้องเงียบ) |
-| 27 พ.ย. | dataset ผ่าน INMP441 ≥ 5 นาที/คลาส |
-| 29 พ.ย. | เทรนใหม่ ≥ 90% |
-| 3 ธ.ค. | node ครบ: 4 task + ISR + closed loop |
-| 6 ธ.ค. | วัดผลครบ (ส่วน D) |
+| 3 ธ.ค. | control task + ISR + closed loop |
+| 6 ธ.ค. | วัดผลครบ |
 | **8 ธ.ค.** | **Final presentation + demo** |

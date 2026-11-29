@@ -5,7 +5,12 @@
 //   inference prio 2  every 500 ms, model on the last 1 s of audio -> detections queue.
 //   comms     prio 1  ESP-NOW to the gateway: detections right away, telemetry every 2 s,
 //                     ACK + retry up to 3 times (E4). Lowest: a message sent 100 ms late is harmless.
+// Serial output goes through logLine(), guarded by a mutex, so lines from different tasks never mix.
 // Temperature = DS18B20 probe on GPIO7 (non-blocking conversion).
+//
+// build_opt.h (next to this file) turns OFF ESP-NN, Edge Impulse's ESP32-S3 speed-up. With it ON,
+// the model answered Mosquito 1.00 for everything, even pure silence (tests/ei_selftest, 25 Nov).
+// The ESP32 Arduino core passes build_opt.h to every file it compiles, the model library included.
 #define EI_CLASSIFIER_SLICES_PER_MODEL_WINDOW 2   // 1 s model window / 2 = run every 500 ms
 #include <MozTrap_inferencing.h>
 #include <WiFi.h>
@@ -33,13 +38,26 @@ static StreamBufferHandle_t audioStream;   // audio task -> inference task (raw 
 static QueueHandle_t detections;           // inference task -> comms task (confidence of each detection)
 static volatile float soundDbfs = NAN;     // written by audio task, read by comms task
 static volatile uint32_t samplesDropped = 0;
+static SemaphoreHandle_t logLock;          // one task prints at a time
+
+// printf to Serial, one whole line at a time.
+void logLine(const char *fmt, ...) {
+  char buf[200];
+  va_list args;
+  va_start(args, fmt);
+  vsnprintf(buf, sizeof(buf), fmt, args);
+  va_end(args);
+  xSemaphoreTake(logLock, portMAX_DELAY);
+  Serial.print(buf);
+  xSemaphoreGive(logLock);
+}
 
 // Gateway's channel = its router/hotspot channel, which can change. After 5 lost messages in a row,
 // hop to the next channel (1..13) until ACKs come back.
 void setChannel(uint8_t ch) {
   channel = ch;
   esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
-  Serial.printf("ESP-NOW channel -> %d\n", channel);
+  logLine("ESP-NOW channel -> %d\n", channel);
 }
 
 #define DS18B20_PIN 7
@@ -80,28 +98,48 @@ bool sendWithRetry(Msg &m) {
       if (lastAck == m.seq) return true;
       delay(5);
     }
-    Serial.printf("  no ACK for seq %lu (attempt %d)\n", (unsigned long)m.seq, attempt);
+    logLine("  no ACK for seq %lu (attempt %d)\n", (unsigned long)m.seq, attempt);
   }
   return false;
 }
 
+// ---- 200 Hz high-pass (keep identical in node.ino, ei_test, mic_record) -------------------
+// 4th-order Butterworth = two biquads in a row. Cuts air-con / fan rumble (mostly below 100 Hz)
+// by 30-50 dB; the mosquito wingbeat at 350-800 Hz passes unchanged. Also removes the mic's DC.
+#define HPF_HZ 200
+struct Biquad {
+  float b0, b1, b2, a1, a2, z1 = 0, z2 = 0;
+  void highpass(float fc, float fs, float q) {
+    float w = 2 * PI * fc / fs, c = cosf(w), al = sinf(w) / (2 * q), a0 = 1 + al;
+    b0 = (1 + c) / 2 / a0; b1 = -(1 + c) / a0; b2 = b0; a1 = -2 * c / a0; a2 = (1 - al) / a0;
+  }
+  float run(float x) {
+    float y = b0 * x + z1;
+    z1 = b1 * x - a1 * y + z2;
+    z2 = b2 * x - a2 * y;
+    return y;
+  }
+};
+static Biquad hp1, hp2;
+static void hpfInit() {
+  hp1.highpass(HPF_HZ, EI_CLASSIFIER_FREQUENCY, 0.5412f);   // Butterworth Q values for 4th order
+  hp2.highpass(HPF_HZ, EI_CLASSIFIER_FREQUENCY, 1.3066f);
+}
+// -------------------------------------------------------------------------------------------
+
 // ---------------------------------------------------------------- audio task
 // Reads the mic nonstop and pushes 16-bit samples into the stream buffer.
-// Same scaling as tests/ei_test: top 16 bits of the 24-bit sample, DC removed.
+// Same processing as tests/ei_test: 24-bit sample -> 200 Hz high-pass -> top 16 bits x GAIN.
 void audioTask(void *) {
   static int32_t raw[256];
   static int16_t pcm[256];
-  float prevX = 0, prevY = 0;   // DC blocker state
   double acc = 0;               // for the dBFS level shown on the dashboard
   uint32_t n = 0;
   for (;;) {
     size_t got = i2s.readBytes((char *)raw, sizeof(raw)) / 4;
     if (got == 0) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
     for (size_t i = 0; i < got; i++) {
-      float x = (float)(raw[i] >> 8);        // 24-bit sample in the top bits
-      float y = x - prevX + 0.995f * prevY;  // high-pass: removes the mic's DC offset
-      prevX = x;
-      prevY = y;
+      float y = hp2.run(hp1.run((float)(raw[i] >> 8)));   // 24-bit sample, rumble removed
       acc += (double)y * y;
       n++;
       int32_t s = (int32_t)(y / 256.0f) * GAIN;
@@ -152,14 +190,14 @@ void inferenceTask(void *) {
 
     float mosq = result.classification[mi].value;
     inARow = mosq > DETECT_THRESHOLD ? inARow + 1 : 0;
-    Serial.printf("mosquito %.2f  dsp %d ms  nn %d ms\n", mosq, result.timing.dsp, result.timing.classification);
+    logLine("mosquito %.2f  dsp %d ms  nn %d ms\n", mosq, result.timing.dsp, result.timing.classification);
 
     bool cooled = !detectedOnce || millis() - lastDetect >= DETECT_COOLDOWN_MS;
     if (inARow >= DETECT_IN_A_ROW && cooled) {
       detectedOnce = true;
       lastDetect = millis();
       inARow = 0;
-      Serial.printf(">>> MOSQUITO detected (%.2f)\n", mosq);
+      logLine(">>> MOSQUITO detected (%.2f)\n", mosq);
       xQueueSend(detections, &mosq, 0);
     }
   }
@@ -178,7 +216,7 @@ void sendMsg(uint8_t event, float confidence, float tempC) {
   bool ok = sendWithRetry(m);
   ok ? sentOk++ : sentFail++;
   lostInRow = ok ? 0 : lostInRow + 1;
-  Serial.printf("seq %lu  %s  temp %.1f C  sound %.1f dBFS  %s  (ok %lu / fail %lu, audio dropped %lu)\n",
+  logLine("seq %lu  %s  temp %.1f C  sound %.1f dBFS  %s  (ok %lu / fail %lu, audio dropped %lu)\n",
                 (unsigned long)m.seq, event == EV_DETECT ? "DETECT" : "telemetry", m.temp_c, m.sound_dbfs,
                 ok ? "ACK" : "LOST", (unsigned long)sentOk, (unsigned long)sentFail, (unsigned long)samplesDropped);
   if (lostInRow >= 5) { lostInRow = 0; setChannel(channel % 13 + 1); }
@@ -203,6 +241,8 @@ void commsTask(void *) {
 void setup() {
   Serial.begin(115200);
   delay(1500);
+  logLock = xSemaphoreCreateMutex();   // before anything calls logLine()
+  hpfInit();                           // before the audio task starts
   ds.begin();
   ds.setWaitForConversion(false);
   Serial.printf("DS18B20 found: %d\n", ds.getDeviceCount());
