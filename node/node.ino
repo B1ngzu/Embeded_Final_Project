@@ -33,6 +33,8 @@
 #define DETECT_COOLDOWN_MS 10000   // one detection per 10 s (later: the fan's 10 s suction run)
 #define TELEMETRY_MS       2000
 #define GAIN               1       // raise to 4 or 8 if mosquito sounds score low on the real mic
+#define LOG_INFERENCE      0       // 1 = also print every model run (every 0.5 s), for tuning the threshold;
+                                   // 0 = one summary line every 2 s + event lines only
 
 // ---- actuators (team pin map) --- check every line marked CHECK when the hardware is wired ----
 #define FAN_PWM_PIN        15
@@ -45,8 +47,8 @@
 #define FAN_DUTY_LISTEN    0       // % while listening: off is quietest for the mic
 #define FAN_DUTY_SUCK      100     // % while sucking a mosquito in
 #define FAN_MIN_RPM        300     // below this while sucking = stalled or blocked (logged)
-#define SERVO_CLOSED_US    1000    // CHECK: pulse width for a closed flap, calibrate on the real flap
-#define SERVO_OPEN_US      2000    // CHECK: pulse width for an open flap
+#define SERVO_CLOSED_US    2388    // ~170 deg: closed flap (found with tests/servo_test, 5 Dec)
+#define SERVO_OPEN_US      1500    // ~90 deg: open flap
 #define SERVO_MOVE_MS      400     // time the MG996R needs to swing the flap
 #define SUCK_MS            10000   // fan at full speed for 10 s per detection
 #define QUIET_MS           1000    // wait after the fan stops before listening again
@@ -70,6 +72,10 @@ static EventGroupHandle_t trapEvents;      // between inference and control:
 #define BIT_MOSQUITO (1 << 1)              //   set by inference = mosquito detected, control acts
 static volatile float heaterC = NAN;       // written by control task, read by comms task
 static volatile bool lureOn = LURE_DEFAULT_ON;
+static volatile float scoreLast = NAN;     // inference task -> 2 s summary line (comms task)
+static volatile float scoreMax = 0;        //   highest score since the last summary, so a short spike shows
+static volatile bool heaterIsOn = false;   // control task -> summary line
+static volatile int fanRpm = 0;
 
 // printf to Serial, one whole line at a time.
 void logLine(const char *fmt, ...) {
@@ -129,7 +135,6 @@ bool sendWithRetry(Msg &m) {
       if (lastAck == m.seq) return true;
       delay(5);
     }
-    logLine("  no ACK for seq %lu (attempt %d)\n", (unsigned long)m.seq, attempt);
   }
   return false;
 }
@@ -220,7 +225,9 @@ void inferenceTask(void *) {
     if (run_classifier_continuous(&signal, &result, false) != EI_IMPULSE_OK) continue;
 
     float mosq = result.classification[mi].value;
-    logLine("mosquito %.2f  dsp %d ms  nn %d ms\n", mosq, result.timing.dsp, result.timing.classification);
+    scoreLast = mosq;
+    if (mosq > scoreMax) scoreMax = mosq;
+    if (LOG_INFERENCE) logLine("mosquito %.2f  dsp %d ms  nn %d ms\n", mosq, result.timing.dsp, result.timing.classification);
 
     // The model keeps running while the fan is loud (so its 1 s window stays in step),
     // but those scores are fan noise and must not count.
@@ -255,13 +262,14 @@ static void heaterSet(bool on) { digitalWrite(HEATER_PIN, on ? HIGH : LOW); }
 
 enum TrapState { LISTENING, OPENING, SUCKING, CLOSING, SETTLING };
 static const char *stateName[] = {"LISTENING", "OPENING", "SUCKING", "CLOSING", "SETTLING"};
+static volatile TrapState trapNow = LISTENING;   // control task -> summary line
 
 void controlTask(void *) {
   TrapState st = LISTENING;
   uint32_t since = millis(), lastSecond = millis(), lastPulses = tachPulses;
   bool heaterOn = false, stallLogged = false;
   int rpm = 0;
-  auto go = [&](TrapState s) { st = s; since = millis(); logLine("trap -> %s\n", stateName[s]); };
+  auto go = [&](TrapState s) { st = s; trapNow = s; since = millis(); logLine("trap -> %s\n", stateName[s]); };
   xEventGroupSetBits(trapEvents, BIT_LISTEN);
 
   for (;;) {
@@ -274,6 +282,7 @@ void controlTask(void *) {
       uint32_t p = tachPulses;
       rpm = (p - lastPulses) * 30;   // pulses per second x 60 / 2
       lastPulses = p;
+      fanRpm = rpm;
 
       // Heater lure: on/off with a band, off whenever the reading is missing or too hot.
       float t = readTempC();
@@ -283,6 +292,7 @@ void controlTask(void *) {
       if (want != heaterOn) {
         heaterOn = want;
         heaterSet(heaterOn);
+        heaterIsOn = heaterOn;
         logLine("heater %s (%.1f C)\n", heaterOn ? "ON" : "OFF", t);
       }
     }
@@ -328,9 +338,18 @@ void sendMsg(uint8_t event, float confidence, float tempC) {
   bool ok = sendWithRetry(m);
   ok ? sentOk++ : sentFail++;
   lostInRow = ok ? 0 : lostInRow + 1;
-  logLine("seq %lu  %s  temp %.1f C  sound %.1f dBFS  %s  (ok %lu / fail %lu, audio dropped %lu)\n",
-                (unsigned long)m.seq, event == EV_DETECT ? "DETECT" : "telemetry", m.temp_c, m.sound_dbfs,
-                ok ? "ACK" : "LOST", (unsigned long)sentOk, (unsigned long)sentFail, (unsigned long)samplesDropped);
+  if (event == EV_DETECT) {
+    logLine("    detection sent to gateway: seq %lu %s\n", (unsigned long)m.seq, ok ? "ACK" : "LOST");
+  } else {
+    // The 2 s summary line. Scores only mean something while listening (fan quiet).
+    char score[24];
+    if (trapNow == LISTENING) snprintf(score, sizeof(score), "mosq %.2f (max %.2f)", scoreLast, scoreMax);
+    else snprintf(score, sizeof(score), "mosq -- (paused)");
+    scoreMax = 0;
+    logLine("[%7.1fs] %-9s  %-20s  %6.1f dBFS  %4.1f C  heater %-3s  fan %4d rpm  gw %-4s %lu/%lu  drop %lu\n",
+            millis() / 1000.0f, stateName[trapNow], score, m.sound_dbfs, m.temp_c, heaterIsOn ? "ON" : "OFF",
+            fanRpm, ok ? "ACK" : "LOST", (unsigned long)sentOk, (unsigned long)m.seq, (unsigned long)samplesDropped);
+  }
   if (lostInRow >= 5) { lostInRow = 0; setChannel(channel % 13 + 1); }
 }
 
