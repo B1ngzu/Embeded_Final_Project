@@ -34,6 +34,8 @@
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
 </svg>
 
@@ -46,6 +48,7 @@
     <a href="#overview" class="active"><svg class="i"><use href="#i-grid"/></svg>Overview</a>
     <a href="#node"><svg class="i"><use href="#i-chip"/></svg>Sensor node</a>
     <a href="#spectrum"><svg class="i"><use href="#i-bars"/></svg>Spectrum</a>
+    <a href="#history"><svg class="i"><use href="#i-clock"/></svg>History</a>
     <a href="#gateway"><svg class="i"><use href="#i-router"/></svg>Gateway</a>
     <a href="#eventlog"><svg class="i"><use href="#i-list"/></svg>Event log</a>
   </nav>
@@ -74,6 +77,12 @@
       <label>Password<input id="pass" type="password" required autocomplete="current-password"></label>
       <button class="go">Connect</button>
     </form>
+    <h3 class="sb">Supabase (history, read-only)</h3>
+    <form id="fsb">
+      <label class="host">Project URL<input id="sbUrl" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" inputmode="url"></label>
+      <label class="host">Publishable / anon key<input id="sbKey" placeholder="sb_publishable_… or eyJ…" autocomplete="off"></label>
+      <button class="go">Load history</button>
+    </form>
   </div>
 
   <div class="card flowcard" aria-label="Data path">
@@ -92,10 +101,11 @@
 <section id="node">
   <div class="card stack">
     <div class="chead"><h2 class="grow">Sensor node <span class="nodeName">(trap-01)</span></h2><span class="fresh" id="nodeSeen">Waiting for node data…</span></div>
+    <div class="nodes" id="nodeList" role="group" aria-label="Sensor nodes" hidden></div>
     <div class="tiles node">
       <div class="tile hero pending" id="t-snd"><div class="th"><span class="badge b-lime"><svg class="i"><use href="#i-wave"/></svg></span><span class="k">Sound (INMP441)</span></div>
         <div class="vr"><span class="v">Waiting for data</span><span class="u">dBFS</span></div><div class="meter"><i id="sndBar"></i></div></div>
-      <div class="tile pending" id="t-peak"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-pulse"/></svg></span><span class="k">Main frequency</span></div>
+      <div class="tile pending fft" id="t-peak"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-pulse"/></svg></span><span class="k">Main frequency</span></div>
         <div class="vr"><span class="v">Waiting for data</span><span class="u">Hz</span></div><span class="sub"></span></div>
       <div class="tile pending" id="t-temp"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-temp"/></svg></span><span class="k">Temperature (DS18B20)</span></div>
         <div class="vr"><span class="v">Waiting for data</span><span class="u">°C</span></div><span class="sub"></span></div>
@@ -105,7 +115,7 @@
         <div class="vr"><span class="v">Waiting for data</span><span class="u">%</span></div><span class="sub"></span></div>
       <div class="tile" id="t-det"><div class="th"><span class="badge b-red"><svg class="i"><use href="#i-bug"/></svg></span><span class="k">Mosquitoes detected</span></div>
         <div class="vr"><span class="v">0</span></div><span class="sub">since page opened</span></div>
-      <div class="tile pending" id="t-mosq"><div class="th"><span class="badge b-pink"><svg class="i"><use href="#i-target"/></svg></span><span class="k">Mosquito band</span></div>
+      <div class="tile pending fft" id="t-mosq"><div class="th"><span class="badge b-pink"><svg class="i"><use href="#i-target"/></svg></span><span class="k">Mosquito band</span></div>
         <div class="vr"><span class="v">Waiting for data</span><span class="u">%</span></div><div class="meter mq"><i id="mosqBar"></i></div></div>
     </div>
   </div>
@@ -120,13 +130,13 @@
       <div class="chartbox snd"><canvas id="cSnd"></canvas><div class="empty" id="eSnd"><span>Waiting for sound data…</span></div></div>
       <div class="legend"><span><i style="background:var(--accent-line)"></i>Sound level (dBFS)</span><span><i class="dash" style="color:var(--thr)"></i>threshold <span id="thrTxt"></span> dBFS</span></div>
     </div>
-    <div class="card">
+    <div class="card fft">
       <div class="chead"><h3 class="grow">Spectrum (8 bands)</h3><span class="fresh" id="peakTxt">peak –</span>
         <p class="hint">Energy per frequency band (dB)</p></div>
       <div class="chartbox"><canvas id="cSpec"></canvas><div class="empty" id="eSpec"><span>Waiting for FFT data</span></div></div>
       <div class="legend"><span><i style="background:var(--accent-line)"></i>Mosquito wingbeat 350–800 Hz</span><span><i style="background:var(--band)"></i>Other bands</span></div>
     </div>
-    <div class="card gauge">
+    <div class="card gauge fft">
       <div class="chead"><h3 class="grow">Mosquito likelihood</h3></div>
       <div class="gwrap">
         <svg viewBox="0 0 240 132" aria-hidden="true">
@@ -139,6 +149,38 @@
       </div>
       <div class="gends"><span>0%</span><span>100%</span></div>
       <div class="gsub" id="gSub">Share of sound energy in 350–800 Hz</div>
+    </div>
+  </div>
+</section>
+
+<section id="history">
+  <div class="card stack">
+    <div class="chead"><h2 class="grow">History</h2><span class="fresh" id="histSeen">Waiting for Supabase…</span>
+      <p class="hint">EMQX stores every message in Supabase (Postgres) · this page reads the summary every minute · survives page reloads</p></div>
+    <div class="tiles hist">
+      <div class="tile pending" id="h-today"><div class="th"><span class="badge b-red"><svg class="i"><use href="#i-bug"/></svg></span><span class="k">Mosquitoes today</span></div>
+        <div class="vr"><span class="v">Waiting for data</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="h-week"><div class="th"><span class="badge b-orange"><svg class="i"><use href="#i-bars"/></svg></span><span class="k">Last 7 days</span></div>
+        <div class="vr"><span class="v">Waiting for data</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="h-total"><div class="th"><span class="badge b-violet"><svg class="i"><use href="#i-db"/></svg></span><span class="k">All time</span></div>
+        <div class="vr"><span class="v">Waiting for data</span></div><span class="sub"></span></div>
+      <div class="tile pending" id="h-deliv"><div class="th"><span class="badge b-teal"><svg class="i"><use href="#i-signal"/></svg></span><span class="k">Packet delivery (24 h)</span></div>
+        <div class="vr"><span class="v">Waiting for data</span><span class="u">%</span></div><span class="sub"></span></div>
+    </div>
+  </div>
+  <div class="row hist">
+    <div class="card">
+      <div class="chead"><h3 class="grow">Mosquitoes per hour</h3><span class="fresh" id="peakHour">peak –</span><p class="hint">Detections · last 24 hours</p></div>
+      <div class="chartbox"><canvas id="cHour"></canvas><div class="empty" id="eHour"><span>Waiting for Supabase…</span></div></div>
+    </div>
+    <div class="card">
+      <div class="chead"><h3 class="grow">Mosquitoes per day</h3><p class="hint">Detections · last 7 days</p></div>
+      <div class="chartbox"><canvas id="cDay"></canvas><div class="empty" id="eDay"><span>Waiting for Supabase…</span></div></div>
+    </div>
+    <div class="card wide">
+      <div class="chead"><h3 class="grow">Room conditions per hour</h3><p class="hint">Hourly average from the gateway (SCD40) · last 24 hours</p></div>
+      <div class="chartbox"><canvas id="cEnv"></canvas><div class="empty" id="eEnv"><span>Waiting for Supabase…</span></div></div>
+      <div class="legend"><span><i style="background:var(--accent-line)"></i>CO₂ (ppm, left)</span><span><i class="dash" style="color:var(--temp2)"></i>Room temperature (°C, right)</span></div>
     </div>
   </div>
 </section>
@@ -195,6 +237,7 @@
 <script src="js/config.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/history.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/handlers.js"></script>
 <script src="js/connection.js"></script>

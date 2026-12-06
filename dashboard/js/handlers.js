@@ -1,21 +1,78 @@
-// MozTrap dashboard - packet loss from seq and per-topic message handlers
-/* ---------- packet loss from seq ---------- */
-let firstSeq=null,lastSeq=null,got=0,det=0;
-function trackSeq(seq,src){
-  if(seq===null)return;
-  if(lastSeq!==null&&seq<lastSeq){log(src,'err','seq reset ('+lastSeq+' → '+seq+'), node rebooted');firstSeq=null;got=0;}
-  if(firstSeq===null)firstSeq=seq;
-  lastSeq=seq;got++;
-  const exp=lastSeq-firstSeq+1,lost=Math.max(0,exp-got);
-  tile('t-loss',exp>0?lost/exp*100:null,1,'lost '+lost+' / '+exp);
-  tile('t-seq',seq,0,'received '+got);
+// MozTrap dashboard - per-node state, packet loss from seq and per-topic message handlers
+/* ---------- nodes: every node is tracked; the detail panel shows the selected one ---------- */
+const MAX_NODES=16;    // ignore more than this many node IDs (keeps the page safe from junk topics)
+const nodes=new Map(); // topic segment -> {id,nid,first,last,got,det,seen,temp,snd,lastDet}
+let selNode=null;
+function nodeOf(node){
+  if(!nodes.has(node)){
+    if(nodes.size>=MAX_NODES)return null;
+    nodes.set(node,{id:node,nid:node,first:null,last:null,got:0,det:0,seen:0,temp:null,snd:null,lastDet:null});
+    if(selNode===null)selectNode(node);
+    log(node,'on','new node seen ('+nodes.size+' node'+(nodes.size>1?'s':'')+')');
+  }
+  return nodes.get(node);
 }
 
+/* ---------- packet loss from seq (per node) ---------- */
+// The node numbers telemetry (/status) and detections (/event) with ONE seq counter,
+// so both topics must go through trackSeq or every detection shows up as a lost packet.
+const seqOf=d=>isNum(d.seq)&&Number.isInteger(d.seq)&&d.seq>=0&&d.seq<=4294967295?d.seq:null;
+const lossOf=n=>{const exp=n.first===null?0:n.last-n.first+1;return {exp,lost:Math.max(0,exp-n.got)};};
+function trackSeq(n,seq){
+  if(seq===null)return;
+  if(n.last!==null&&seq<n.last){log(n.id,'err','seq reset ('+n.last+' → '+seq+'), node rebooted');n.first=null;n.got=0;}
+  if(n.first===null)n.first=seq;
+  n.last=seq;n.got++;
+  if(n.id===selNode)showSeq(n);
+}
+function showSeq(n){
+  const {exp,lost}=lossOf(n);
+  tile('t-loss',exp>0?lost/exp*100:null,1,exp>0?'lost '+lost+' / '+exp:'');
+  tile('t-seq',n.last,0,n.last===null?'':'received '+n.got);
+}
+function showDet(n){tile('t-det',n.det,0,n.lastDet?'last '+n.lastDet:'since page opened');}
+
+function selectNode(node){
+  const n=nodes.get(node);if(!n)return;
+  selNode=node;
+  document.querySelectorAll('.nodeName').forEach(e=>e.textContent='('+n.nid+')');
+  // charts and tiles restart for the newly selected node
+  cSnd.data.labels=[];cSnd.data.datasets[0].data=[];cSnd.update();
+  cTemp.data.labels=[];cTemp.data.datasets.forEach(s=>s.data=[]);cTemp.update();
+  showSeq(n);showDet(n);
+  tile('t-snd',n.snd,1);tile('t-temp',n.temp,1);
+  lastStatus=n.seen;
+  renderNodes();
+}
+
+// node chips above the detail panel (shown once a 2nd node appears)
+function renderNodes(){
+  const box=$('nodeList');if(!box)return;
+  box.hidden=nodes.size<2;
+  if(box.hidden)return;
+  const count=document.createElement('span');count.className='ncount';count.textContent=nodes.size+' nodes';
+  box.replaceChildren(count,...[...nodes.values()].map(n=>{
+    const on=n.seen&&Date.now()-n.seen<=NODE_STALE,{exp,lost}=lossOf(n);
+    const b=document.createElement('button');b.type='button';
+    b.className='nchip '+(on?'on':'stale')+(n.id===selNode?' sel':'');
+    b.setAttribute('aria-pressed',String(n.id===selNode));
+    const dot=document.createElement('i');
+    const name=document.createElement('b');name.textContent=n.nid;
+    const info=document.createElement('span');
+    info.textContent=(on?'online':'no data')+' · loss '+(exp?(lost/exp*100).toFixed(1)+'%':'–')+' · 🦟 '+n.det;
+    b.append(dot,name,info);
+    b.addEventListener('click',()=>selectNode(n.id));
+    return b;
+  }));
+}
+setInterval(renderNodes,2000);   // online/no data changes with time, not only with messages
+
 /* ---------- handlers ---------- */
-let lockedNode=null;   // topic segment of the first node seen; other nodes are only logged
 function onStatus(node,d){
   const nid=str(d.node_id,32)||node;
-  const seq=isNum(d.seq)&&Number.isInteger(d.seq)&&d.seq>=0&&d.seq<=4294967295?d.seq:null;
+  const seq=seqOf(d);
+  // FFT widgets are hidden (CSS) until the node actually sends FFT fields
+  if(has(d,'peak_hz')||has(d,'mosq_ratio')||has(d,'bands'))document.body.classList.add('has-fft');
   const snd=num(d.sound_dbfs,-160,20);
   const temp=num(d.temp_c,-40,125);
   const peak=num(d.peak_hz,0,24000);
@@ -25,11 +82,14 @@ function onStatus(node,d){
   if(has(d,'peak_hz'))msg+=' · '+lv(peak,0,'Hz','peak');
   msg+=' · '+lv(temp,1,'°C','temp');
 
-  if(lockedNode===null){lockedNode=node;document.querySelectorAll('.nodeName').forEach(e=>e.textContent='('+nid+')');}
-  if(node!==lockedNode){log(node,'','(other node, not shown) '+msg);return;}
+  const n=nodeOf(node);
+  if(!n){log(node,'err','too many nodes, ignored');return;}
+  if(n.nid!==nid){n.nid=nid;if(node===selNode)document.querySelectorAll('.nodeName').forEach(e=>e.textContent='('+nid+')');}
+  n.seen=Date.now();n.temp=temp;n.snd=snd;
+  trackSeq(n,seq);
+  if(node!==selNode){log(node,'',msg);return;}   // other nodes: counted and listed, detail panel stays
 
-  lastStatus=Date.now();sdot(0,'ok');
-  trackSeq(seq,node);
+  lastStatus=n.seen;sdot(0,'ok');
   if(seq===null)tile('t-seq',null,0,'');
   tile('t-snd',snd,1);
   $('sndBar').style.width=snd===null?'0':clamp((snd+80)/80*100,0,100)+'%';
@@ -63,12 +123,16 @@ function onStatus(node,d){
 }
 function onEvent(node,d){
   const ev=str(d.event,40);
-  if(lockedNode!==null&&node!==lockedNode){log(node,'ev','(other node, not shown) '+(ev==='detect'?'Mosquito detected':'event '+(ev||'unknown')));return;}
+  const n=nodeOf(node);
+  if(!n){log(node,'err','too many nodes, ignored');return;}
+  trackSeq(n,seqOf(d));
   if(ev==='detect'){
     const c=num(d.confidence,0,1);
-    det++;tile('t-det',det,0,'last '+timeStr(new Date())+(c!==null?' · '+Math.round(c*100)+'%':''));
-    addRecent(node,c);
-    toast('Mosquito detected!'+(c!==null?' confidence '+Math.round(c*100)+'%':''));
+    n.det++;n.lastDet=timeStr(new Date())+(c!==null?' · '+Math.round(c*100)+'%':'');
+    if(node===selNode)showDet(n);
+    renderNodes();
+    addRecent(n.nid,c);
+    toast('Mosquito detected at '+n.nid+'!'+(c!==null?' confidence '+Math.round(c*100)+'%':''));
     log(node,'ev','Mosquito detected'+(c!==null?' · conf '+Math.round(c*100)+'%':''));
   }else log(node,'ev','event '+(ev||'unknown'));
 }

@@ -51,3 +51,4 @@ button.go{font:inherit;font-weight:600;padding:8px 22px;border:0;border-radius:1
 .fresh{font-size:12px;font-weight:600;padding:3px 11px;border-radius:999px;background:var(--panel2);color:var(--fg2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .fresh.ok{background:var(--ok-bg);color:var(--ok)}
 .fresh.stale{background:var(--bad);color:var(--on-bad);animation:pulse 1.2s infinite}
+.conn h3.sb{margin-top:16px}
