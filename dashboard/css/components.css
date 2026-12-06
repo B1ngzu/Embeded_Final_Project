@@ -23,8 +23,8 @@
 
 /* ---------- metric tiles ---------- */
 .tiles{display:grid;gap:10px}
-.tiles.node{grid-template-columns:repeat(7,minmax(0,1fr))}
-.tiles.gw{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tiles.node{grid-template-columns:repeat(8,minmax(0,1fr))}
+.tiles.gw{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tile{background:var(--panel2);border-radius:16px;padding:12px 14px;min-width:0;position:relative;transition:background-color .9s,box-shadow .9s;box-shadow:0 0 0 1px transparent}
 .tile.flash{background:var(--flash);box-shadow:0 0 0 2px var(--accent-line);transition:none}
 .tile .th{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px}

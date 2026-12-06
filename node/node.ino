@@ -10,6 +10,7 @@
 // Tasks talk through a stream buffer (audio), a queue (detections -> comms), an event group
 // (listen / mosquito bits between inference and control) and a mutex (Serial).
 // Fan TACH pulses are counted in an ISR (E2); the control task turns them into RPM.
+// LD2410C presence (OUT pin) also changes through an ISR (E2); the control task logs each change.
 // Serial output goes through logLine(), guarded by a mutex, so lines from different tasks never mix.
 // Temperature = DS18B20 probe on GPIO7 (non-blocking conversion), read by the control task.
 //
@@ -57,6 +58,10 @@
 #define HEATER_MAX_C       40.0f   // safety cut-off (M7)
 #define LURE_DEFAULT_ON    1       // heater lure on at boot; later the gateway's "lure" command sets it
 
+// ---- LD2410C 24 GHz presence radar (moved from the gateway on 6 Dec: it needs 5 V, which lives on this board)
+#define LD_OUT_PIN         8       // OUT: HIGH = person in range (breathing counts too). VCC from the 5 V rail, never 3V3
+                                   // UART TX/RX are wired to GPIO9/10 for tests/ld2410_test (distances) but not used here
+
 static uint32_t seq = 0, sentOk = 0, sentFail = 0;
 static volatile uint32_t lastAck = 0;
 static uint8_t channel = ESPNOW_CHANNEL;   // follows the gateway's Wi-Fi channel
@@ -76,6 +81,7 @@ static volatile float scoreLast = NAN;     // inference task -> 2 s summary line
 static volatile float scoreMax = 0;        //   highest score since the last summary, so a short spike shows
 static volatile bool heaterIsOn = false;   // control task -> summary line
 static volatile int fanRpm = 0;
+static volatile bool presence = false;     // LD2410C OUT, kept by the control task -> summary line
 
 // printf to Serial, one whole line at a time.
 void logLine(const char *fmt, ...) {
@@ -252,6 +258,8 @@ void inferenceTask(void *) {
 // BIT_LISTEN is cleared for the whole cycle: the fan is far louder than a mosquito.
 static volatile uint32_t tachPulses = 0;
 void IRAM_ATTR onTach() { tachPulses++; }   // E2: fan TACH, 2 falling edges per turn
+static volatile bool presenceEdge = true;   // true at boot so the first level is read once
+void IRAM_ATTR onPresence() { presenceEdge = true; }   // E2: LD2410C OUT changed; the task reads the level
 
 static void fanSet(int pct) {
   uint32_t d = pct * 255 / 100;
@@ -276,6 +284,13 @@ void controlTask(void *) {
     // Wakes at once on a detection, otherwise every 100 ms to step the timers.
     EventBits_t bits = xEventGroupWaitBits(trapEvents, BIT_MOSQUITO, pdTRUE, pdFALSE, pdMS_TO_TICKS(100));
     uint32_t now = millis();
+
+    // LD2410C: the ISR only flags a change; the level is read here, at most 100 ms later.
+    if (presenceEdge) {
+      presenceEdge = false;
+      bool p = digitalRead(LD_OUT_PIN);
+      if (p != presence) { presence = p; logLine("person %s\n", p ? "IN RANGE" : "gone"); }
+    }
 
     if (now - lastSecond >= 1000) {
       lastSecond = now;
@@ -335,6 +350,7 @@ void sendMsg(uint8_t event, float confidence, float tempC) {
   m.temp_c = tempC;          // NaN -> gateway publishes null
   m.confidence = confidence;
   m.sound_dbfs = soundDbfs;
+  m.presence = presence ? 1 : 0;   // LD2410C OUT, shown on the dashboard via the gateway
   bool ok = sendWithRetry(m);
   ok ? sentOk++ : sentFail++;
   lostInRow = ok ? 0 : lostInRow + 1;
@@ -346,9 +362,10 @@ void sendMsg(uint8_t event, float confidence, float tempC) {
     if (trapNow == LISTENING) snprintf(score, sizeof(score), "mosq %.2f (max %.2f)", scoreLast, scoreMax);
     else snprintf(score, sizeof(score), "mosq -- (paused)");
     scoreMax = 0;
-    logLine("[%7.1fs] %-9s  %-20s  %6.1f dBFS  %4.1f C  heater %-3s  fan %4d rpm  gw %-4s %lu/%lu  drop %lu\n",
+    logLine("[%7.1fs] %-9s  %-20s  %6.1f dBFS  %4.1f C  heater %-3s  fan %4d rpm  person %-3s  gw %-4s %lu/%lu  drop %lu\n",
             millis() / 1000.0f, stateName[trapNow], score, m.sound_dbfs, m.temp_c, heaterIsOn ? "ON" : "OFF",
-            fanRpm, ok ? "ACK" : "LOST", (unsigned long)sentOk, (unsigned long)m.seq, (unsigned long)samplesDropped);
+            fanRpm, presence ? "YES" : "no", ok ? "ACK" : "LOST", (unsigned long)sentOk, (unsigned long)m.seq,
+            (unsigned long)samplesDropped);
   }
   if (lostInRow >= 5) { lostInRow = 0; setChannel(channel % 13 + 1); }
 }
@@ -381,6 +398,8 @@ void setup() {
   servoSet(SERVO_CLOSED_US);
   pinMode(FAN_TACH_PIN, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(FAN_TACH_PIN), onTach, FALLING);
+  pinMode(LD_OUT_PIN, INPUT_PULLDOWN);   // reads "no" if the radar is unpowered instead of floating
+  attachInterrupt(digitalPinToInterrupt(LD_OUT_PIN), onPresence, CHANGE);
   hpfInit();                           // before the audio task starts
   ds.begin();
   ds.setWaitForConversion(false);

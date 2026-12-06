@@ -33,14 +33,14 @@ try:
     while True:
         seq += 1
         temp = max(25.0, min(40.0, temp + random.uniform(-0.3, 0.3)))
-        msg = {"node_id": "trap-01", "seq": seq, "temp_c": round(temp, 2), "event": "telemetry"}
+        msg = {"node_id": "trap-01", "seq": seq, "temp_c": round(temp, 2), "presence": int(random.random() < 0.5), "event": "telemetry"}
         client.publish("moztrap/trap-01/status", json.dumps(msg))
         if random.random() < 0.15:
             ev = {"node_id": "trap-01", "seq": seq, "event": "detect", "confidence": round(random.uniform(0.8, 0.99), 2)}
             client.publish("moztrap/trap-01/event", json.dumps(ev))
             print("detect", ev)
         env = {"co2_ppm": random.randint(450, 900), "temp_c": round(random.uniform(26, 31), 1),
-               "rh": random.randint(50, 75), "lux": random.randint(0, 300), "presence": random.random() < 0.5}
+               "rh": random.randint(50, 75), "lux": random.randint(0, 300)}
         client.publish("moztrap/gateway/env", json.dumps(env))
         print("status", msg)
         time.sleep(2)

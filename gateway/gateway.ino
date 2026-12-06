@@ -1,7 +1,9 @@
 // MozTrap gateway (ESP32-S3)
 // Receives ESP-NOW messages from nodes, ACKs each one, drops duplicates (same seq),
-// and publishes JSON to MQTT over TLS. Also reads its own sensors (SCD40, BH1750, LD2410C OUT)
+// and publishes JSON to MQTT over TLS. Also reads its own sensors (SCD40, BH1750)
 // and publishes them to moztrap/gateway/env every ENV_PERIOD_MS.
+// LD2410C presence moved to the node on 6 Dec (it needs the node's 5 V supply): it now arrives in each
+// node message (Msg.presence) and goes out in moztrap/<node>/status.
 #include <WiFi.h>
 #include <Wire.h>
 #include <BH1750.h>
@@ -15,7 +17,6 @@
 
 #define I2C_SDA 15
 #define I2C_SCL 16
-#define LD2410_OUT_PIN 8
 #define ENV_PERIOD_MS 5000
 
 BH1750 lightMeter(0x23);
@@ -93,7 +94,6 @@ void initSensors() {
   Wire.begin(I2C_SDA, I2C_SCL);
   bhOk = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE, 0x23, &Wire);
   scdOk = scd40.begin(Wire);            // starts periodic measurement (new value every 5 s)
-  pinMode(LD2410_OUT_PIN, INPUT);       // HIGH = presence detected
   Serial.printf("BH1750 %s  SCD40 %s\n", bhOk ? "ok" : "NOT FOUND", scdOk ? "ok" : "NOT FOUND");
 }
 
@@ -108,7 +108,6 @@ void publishEnv() {
   else { doc["co2_ppm"] = nullptr; doc["temp_c"] = nullptr; doc["rh"] = nullptr; }
   float lux = bhOk ? lightMeter.readLightLevel() : -1;
   if (lux >= 0) doc["lux"] = lux; else doc["lux"] = nullptr;
-  doc["presence"] = digitalRead(LD2410_OUT_PIN) ? 1 : 0;
   doc["ms"] = millis();
   char buf[192];
   size_t n = serializeJson(doc, buf);
@@ -178,6 +177,7 @@ void loop() {
     doc["seq"] = rx.m.seq;
     if (isnan(rx.m.temp_c)) doc["temp_c"] = nullptr; else doc["temp_c"] = rx.m.temp_c;
     if (isnan(rx.m.sound_dbfs)) doc["sound_dbfs"] = nullptr; else doc["sound_dbfs"] = rx.m.sound_dbfs;
+    doc["presence"] = rx.m.presence ? 1 : 0;   // LD2410C on the node
     doc["event"] = rx.m.event == EV_DETECT ? "detect" : "telemetry";
     if (rx.m.event == EV_DETECT) doc["confidence"] = rx.m.confidence;
     doc["rx_ms"] = millis();
