@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}</style>
+<title>วงจรเซอร์โว MozTrap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 3D bench (ESP32 left, breadboard centre, LM2596 + jack right, servo behind) beside a numbered wiring list; connection table + pre-power checks below; stacks on phones */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --fg:#1b2420; --muted:#5d6b65; --line:#d3dbd7; --grid:#e8eeeb;
+  --accent:#1f7a6a; --ctl:#e7edea; --ctl-on:#1f7a6a; --ctl-on-fg:#ffffff;
+  --stage:#eaf0ed; --table:#dbe3df; --warn-bg:#fdf1dc; --warn-fg:#6e4300; --warn-line:#efd3a2;
+  --sans:"IBM Plex Sans Thai",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412;
+  --stage:#141a17; --table:#222b27; --warn-bg:#33270f; --warn-fg:#f1c879; --warn-line:#5a4520; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412;
+  --stage:#141a17; --table:#222b27; --warn-bg:#33270f; --warn-fg:#f1c879; --warn-line:#5a4520; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 36px}
+.wrap{max-width:1220px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px;text-wrap:balance}
+h2{font-size:16px;font-weight:600;margin:0}
+code{font-family:var(--mono);font-size:.92em;background:var(--ctl);padding:1px 5px;border-radius:4px}
+.sub{color:var(--muted);margin:0;max-width:76ch}
+.warn{margin:0;padding:10px 14px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-line);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+#view{width:100%;height:min(64vh,580px);min-height:360px;position:relative;background:var(--stage)}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+.nogl{padding:24px;color:var(--muted)}
+.tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;max-width:280px;padding:8px 10px;background:var(--panel);color:var(--fg);
+  border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tip b{display:block;font-weight:600;font-size:14px}.tip span{display:block;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:center}
+.seg{display:inline-flex;gap:2px;background:var(--ctl);border-radius:8px;padding:2px}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--ctl);border:0;border-radius:6px;padding:8px 12px;cursor:pointer;min-height:38px}
+.seg button{background:transparent}
+button[aria-pressed="true"]{background:var(--ctl-on);color:var(--ctl-on-fg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.readout{margin:0;padding:2px 12px 10px;font-size:14px}
+.readout .chain{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.readout .chip{font-family:var(--mono);font-size:12.5px;background:var(--ctl);border-radius:5px;padding:2px 7px}
+.readout .arrow{color:var(--muted)}
+.readout .note{color:var(--muted);font-size:13px;margin-top:4px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0 12px 8px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:18px;height:4px;border-radius:2px;display:inline-block}
+.hint{color:var(--muted);font-size:13px;padding:0 12px 12px;margin:0}
+.steps{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 8px 10px}
+.steps h2{padding:0 6px 8px}
+.steps ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.step{display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px;align-items:start}
+.step input{width:20px;height:20px;margin:10px 0 0 4px;accent-color:var(--accent)}
+.sbtn{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;text-align:left;background:transparent;padding:7px 8px;border-radius:6px;width:100%}
+.sbtn:hover{background:var(--ctl)}
+.sbtn[aria-pressed="true"]{background:var(--ctl);outline:2px solid var(--accent)}
+.sbtn .n{font-family:var(--mono);font-size:12px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;margin-top:1px}
+.sbtn b{display:block;font-weight:600}.sbtn span.d{display:block;color:var(--muted);font-size:13px}
+.step.done .sbtn b{text-decoration:line-through;text-decoration-color:var(--muted)}
+.steps .note{color:var(--muted);font-size:12.5px;margin:8px 8px 0}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+@media (max-width:920px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card ul{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto;min-width:0}
+.tbl h2{padding:12px 14px 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 14px;border-top:1px solid var(--grid);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600}
+td.p{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>วงจรเซอร์โว MozTrap</h1>
+    <p class="sub">เซอร์โว MG996R เปิดปิดฝาช่องดัก ใช้ไฟ 5 V จาก LM2596 (ไม่ใช่จาก USB) และรับสัญญาณ PWM 50 Hz จาก GPIO17 ตาม <code>SERVO_PIN</code> ใน <code>node/node.ino</code> · หน้านี้แสดงเฉพาะเซอร์โว วงจรพัดลมใช้ราง GND เดียวกันได้ · ชิ้นเล็กขยายให้เห็นชัด ไม่ได้เป็นสัดส่วนจริง</p>
+  </header>
+  <p class="warn">หมุนตั้ง LM2596 ให้ออก 5.0 V ตอนที่ยังไม่ต่อโหลดก่อนทุกครั้ง · ตัวเก็บประจุมีขั้ว ขาที่มีแถบลง GND · ถอดฝาออกจากแขนเซอร์โวก่อนทดสอบครั้งแรก</p>
+
+  <div class="grid">
+    <section class="stage" aria-label="โมเดล 3D">
+      <div id="view"><div class="tip" id="tip" hidden></div></div>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="จำลองตำแหน่งฝา">
+          <button id="mClose" type="button" aria-pressed="true">ฝาปิด · 1000 µs</button>
+          <button id="mOpen" type="button" aria-pressed="false">ฝาเปิด · 2000 µs</button>
+        </div>
+        <button id="showAll" type="button">แสดงทุกสาย</button>
+        <button id="resetView" type="button">มุมเริ่มต้น</button>
+      </div>
+      <div class="readout" id="readout" aria-live="polite"></div>
+      <div class="legend" id="legend"></div>
+      <p class="hint">ลากเพื่อหมุน · ล้อเมาส์หรือบีบนิ้วเพื่อซูม · ชี้หรือแตะสายและชิ้นส่วนเพื่อดูว่าคืออะไร · กดขั้นตอนทางขวาเพื่อดูเฉพาะสายของขั้นนั้น</p>
+    </section>
+    <aside class="steps" aria-label="ขั้นตอนต่อสาย">
+      <h2>ต่อทีละขั้น</h2>
+      <ol id="steps"></ol>
+      <p class="note">เครื่องหมายถูกเก็บไว้ในเบราว์เซอร์นี้เครื่องเดียว</p>
+    </aside>
+  </div>
+
+  <div class="cols">
+    <section class="tbl" aria-label="ตารางต่อสาย">
+      <h2>ตารางต่อสาย</h2>
+      <table>
+        <thead><tr><th>จาก</th><th>ไป</th><th>หมายเหตุ</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>ก่อนเสียบอะแดปเตอร์ 12V</h2>
+      <ul>
+        <li>วัด OUT ของ LM2596 ได้ 5.0 V ตอนยังไม่ต่อโหลด ถ้าลืมขั้นนี้เซอร์โวอาจโดน 12 V เต็ม</li>
+        <li>ตัวเก็บประจุ 10000 µF: ขาที่มีแถบ (−) ลงราง GND ขายาว (+) เข้าราง 5V และต้องทนแรงดันได้ 10 V ขึ้นไป</li>
+        <li>อย่าต่อราง 5V เข้าขา 5V ของ ESP32 ตอนที่ยังเสียบ USB อยู่ บอร์ดใช้ไฟจาก USB เหมือนเดิม</li>
+        <li>GND ของ ESP32 LM2596 และเซอร์โวรวมที่ราง GND จุดเดียวกัน ไม่งั้นเซอร์โวจะสั่นหรือไม่ขยับ</li>
+        <li>บูตมาโค้ดสั่งฝาปิดทันที (<code>SERVO_CLOSED_US</code>) แขนอาจสะบัดตอนเปิดเครื่อง ถอดฝาออกก่อนจนกว่าจะปรับมุมเสร็จ</li>
+        <li>ถ้า ESP32 รีเซ็ตเองตอนเซอร์โวขยับ แปลว่าไฟตก ให้เช็ก GND ร่วม ตัวเก็บประจุ และสายไฟ 5V</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  const C = { v12: 0xd23a2e, v5: 0xd94f8a, gnd: 0x59605c, sig: 0xe08a1e };
+  const hex = n => '#' + n.toString(16).padStart(6, '0');
+  const $ = id => document.getElementById(id);
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // ---------------------------------------------------------------- steps, legend, table (no 3D needed)
+  const STEPS = [
+    { t: 'ตั้ง LM2596 = 5.0 V', d: 'ต่อแค่ขาเข้า 12 V ยังไม่ต่อขาออก หมุนสกรูบนตัวปรับสีฟ้าจนวัด OUT ได้ 5.0 V แล้วถอดอะแดปเตอร์', c: C.v5, tags: ['lm'] },
+    { t: '12 V เข้า LM2596', d: 'แจ็ค + → IN+ · แจ็ค − → IN− · ถ้าต่อพัดลมไว้แล้ว ขั้ว + ของแจ็คจะมี 2 สาย ขันรวมในขั้วเดียวกันได้', c: C.v12, tags: ['jack', 'lm', 'w-in+', 'w-in-'] },
+    { t: 'ราง 5V และราง GND', d: 'OUT+ → ราง + (แถบแดง) ซึ่งตอนนี้คือราง 5V · OUT− → ราง GND (แถบน้ำเงิน)', c: C.v5, tags: ['lm', 'w-out+', 'w-out-', 'rail5', 'rail'] },
+    { t: 'GND ร่วมกับ ESP32', d: 'ESP32 J1 #22 (GND) → ราง GND · ข้ามได้ถ้าต่อไว้แล้วตอนทำวงจรพัดลม', c: C.gnd, tags: ['w-espgnd', 'pingnd', 'rail'] },
+    { t: 'ตัวเก็บประจุ 10000 µF', d: 'ขา + (ขายาว) → ราง 5V · ขา − (ฝั่งแถบ) → ราง GND · ช่วยไม่ให้ไฟตกตอนเซอร์โวเริ่มหมุน', c: C.v5, tags: ['cap', 'rail5', 'rail'] },
+    { t: 'สายเซอร์โว 3 เส้น', d: 'น้ำตาล → ราง GND · แดง → ราง 5V · ส้ม → ESP32 J1 #10 (GPIO17)', c: C.sig, tags: ['servo', 'sconn', 'w-sg', 'w-s5', 'w-ssig', 'pin17'] },
+    { t: 'เสียบอะแดปเตอร์ (สุดท้าย)', d: 'เปิด Serial Monitor แล้วกด RST ก่อน · เปิดเสียงยุงให้เกิด detect แล้วดูแขนเซอร์โวตอน OPENING และ CLOSING', c: C.v12, tags: ['adapter', 'jack'] },
+  ];
+  const ROWS = [
+    ['แจ็ค DC +', 'LM2596 IN+', C.v12, '12 V'],
+    ['แจ็ค DC −', 'LM2596 IN−', C.gnd, ''],
+    ['LM2596 OUT+', 'ราง + (แดง) = ราง 5V', C.v5, 'ตั้ง 5.0 V ก่อน'],
+    ['LM2596 OUT−', 'ราง GND', C.gnd, ''],
+    ['ESP32 J1 #22 GND', 'ราง GND', C.gnd, 'GND ร่วม'],
+    ['C 10000 µF ขา +', 'ราง 5V', C.v5, 'ขายาว'],
+    ['C 10000 µF ขา −', 'ราง GND', C.gnd, 'ฝั่งแถบ'],
+    ['เซอร์โว สายน้ำตาล', 'ราง GND', C.gnd, ''],
+    ['เซอร์โว สายแดง', 'ราง 5V', C.v5, 'ห้ามใช้ 5V จาก USB'],
+    ['เซอร์โว สายส้ม', 'ESP32 J1 #10 GPIO17', C.sig, 'PWM 50 Hz'],
+  ];
+  const LEGEND = [['12 V', C.v12], ['5 V (จาก LM2596)', C.v5], ['GND', C.gnd], ['GPIO17 → สัญญาณเซอร์โว', C.sig]];
+
+  const rowsEl = $('rows');
+  ROWS.forEach(([a, b, c, n]) => {
+    const tr = el('tr'); const td1 = el('td', 'p'); const sw = el('i', 'sw'); sw.style.background = hex(c);
+    td1.append(sw, document.createTextNode(a)); tr.append(td1, el('td', 'p', b), el('td', null, n)); rowsEl.append(tr);
+  });
+  const legEl = $('legend');
+  LEGEND.forEach(([t, c]) => { const s = el('span'); const i = el('i'); i.style.background = hex(c); s.append(i, document.createTextNode(t)); legEl.append(s); });
+
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem('moztrap-servo-steps') || '{}') || {}; } catch (e) { done = {}; }
+  const saveDone = () => { try { localStorage.setItem('moztrap-servo-steps', JSON.stringify(done)); } catch (e) {} };
+  const stepBtns = [];
+  let activeStep = -1;
+  let onHighlight = () => {};
+  STEPS.forEach((s, i) => {
+    const li = el('li', 'step'); if (done[i]) li.classList.add('done');
+    const cb = el('input'); cb.type = 'checkbox'; cb.id = 'step-done-' + i; cb.checked = !!done[i];
+    cb.setAttribute('aria-label', 'ต่อขั้น ' + (i + 1) + ' แล้ว');
+    cb.addEventListener('change', () => { done[i] = cb.checked; li.classList.toggle('done', cb.checked); saveDone(); });
+    const b = el('button', 'sbtn'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    const n = el('span', 'n', String(i + 1)); n.style.background = hex(s.c);
+    const tx = el('span'); tx.append(el('b', null, s.t), el('span', 'd', s.d));
+    b.append(n, tx);
+    b.addEventListener('click', () => selectStep(activeStep === i ? -1 : i));
+    li.append(cb, b); $('steps').append(li); stepBtns.push(b);
+  });
+  function selectStep(i) {
+    activeStep = i;
+    stepBtns.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    onHighlight(i < 0 ? null : STEPS[i].tags);
+  }
+  $('showAll').addEventListener('click', () => selectStep(-1));
+
+  let mode = 'close';
+  const READ = {
+    close: { chain: ['GPIO17 · PWM 50 Hz', 'pulse 1000 µs', 'แขนอยู่มุมปิด'], note: 'SERVO_CLOSED_US = 1000 (ค่าเริ่มต้น ต้องปรับกับฝาจริง) · ใช้ตอนบูต, CLOSING และตลอด LISTENING' },
+    open: { chain: ['GPIO17 · PWM 50 Hz', 'pulse 2000 µs', 'แขนหมุนไปมุมเปิด'], note: 'SERVO_OPEN_US = 2000 · สั่งตอน OPENING แล้วรอ SERVO_MOVE_MS 400 ms ก่อนเปิดพัดลม · ช่วงที่ปลอดภัยประมาณ 500–2500 µs' },
+  };
+  function renderReadout() {
+    const r = READ[mode], box = $('readout'); box.textContent = '';
+    const ch = el('span', 'chain');
+    r.chain.forEach((t, i) => { if (i) ch.append(el('span', 'arrow', '→')); ch.append(el('span', 'chip', t)); });
+    box.append(ch, el('span', 'note', r.note));
+    $('mClose').setAttribute('aria-pressed', String(mode === 'close'));
+    $('mOpen').setAttribute('aria-pressed', String(mode === 'open'));
+  }
+  $('mClose').addEventListener('click', () => { mode = 'close'; renderReadout(); });
+  $('mOpen').addEventListener('click', () => { mode = 'open'; renderReadout(); });
+  renderReadout();
+
+  // ---------------------------------------------------------------- 3D
+  const view = $('view'), tip = $('tip');
+  if (typeof THREE === 'undefined' || !THREE.OrbitControls) { view.append(el('p', 'nogl', 'โหลดตัวแสดงผล 3D ไม่ได้ ใช้ขั้นตอนและตารางต่อสายแทน')); return; }
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { view.append(el('p', 'nogl', 'เบราว์เซอร์นี้แสดง 3D (WebGL) ไม่ได้ ใช้ขั้นตอนและตารางต่อสายแทน')); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  view.prepend(renderer.domElement);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const fontsReady = Promise.race([
+    document.fonts && document.fonts.load ? document.fonts.load('600 48px "IBM Plex Sans Thai"').catch(() => {}) : Promise.resolve(),
+    new Promise(r => setTimeout(r, 1500)),
+  ]);
+  fontsReady.then(build);
+
+  function build() {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 8; controls.maxDistance = 120;
+    const TARGET = new THREE.Vector3(-6, 0, -3);
+    function homeView() {
+      const a = camera.aspect || 1.6, k = a < 1.35 ? Math.min(1.9, 1.35 / a) : 1;
+      camera.position.set(-6, 36 * k, 36 * k); controls.target.copy(TARGET); controls.update();
+    }
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x5a6360, 0.85));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(12, 40, 24); scene.add(sun);
+
+    const items = [];
+    function reg(obj, tags, name, info) {
+      obj.traverse(o => {
+        if (!(o.isMesh || o.isSprite)) return;
+        o.material = o.material.clone(); o.material.transparent = true;
+        o.userData = { tags: tags || [], name: name || '', info: info || '' };
+        items.push(o);
+      });
+      scene.add(obj); return obj;
+    }
+    const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: o.r != null ? o.r : 0.65, metalness: o.m || 0 });
+    function box(w, h, d, color, x, y, z, o) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, o)); m.position.set(x, y, z); return m; }
+    function cyl(r, h, color, x, y, z, o) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat(color, o)); m.position.set(x, y, z); return m; }
+    function group(...ch) { const g = new THREE.Group(); ch.forEach(c => g.add(c)); return g; }
+    function labelCanvas(text, o) {
+      const fs = 48, pad = 16, c = document.createElement('canvas'), x = c.getContext('2d');
+      const font = '600 ' + fs + 'px "IBM Plex Sans Thai","IBM Plex Mono",system-ui,sans-serif';
+      x.font = font; const w = Math.ceil(x.measureText(text).width) + pad * 2, hh = Math.round(fs + pad * 1.3);
+      c.width = w; c.height = hh; x.font = font;
+      if (o.bg) {
+        const r = hh * 0.3; x.beginPath(); x.moveTo(r, 0); x.arcTo(w, 0, w, hh, r); x.arcTo(w, hh, 0, hh, r); x.arcTo(0, hh, 0, 0, r); x.arcTo(0, 0, w, 0, r); x.closePath();
+        x.fillStyle = o.bg; x.fill();
+      }
+      x.fillStyle = o.fg || '#17201c'; x.textBaseline = 'middle'; x.fillText(text, pad, hh / 2 + 2);
+      return c;
+    }
+    function label(text, o = {}) {
+      const c = labelCanvas(text, Object.assign({ bg: 'rgba(255,255,255,0.94)' }, o));
+      const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+      const h = o.h || 1; s.scale.set(h * c.width / c.height, h, 1); s.renderOrder = 5; s.raycast = () => {};
+      return s;
+    }
+    function tag(text, x, y, z, o, tags) { const s = label(text, o); s.position.set(x, y, z); reg(s, tags || ['base']); return s; }
+    function tube(pts, color, r) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal');
+      return new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(48, pts.length * 24), r || 0.17, 8, false), mat(color, { r: 0.45 }));
+    }
+    function hop(a, b, h) {
+      const m = [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + h, (a[2] + b[2]) / 2];
+      return [a, [a[0], a[1] + h * 0.55, a[2]], m, [b[0], b[1] + h * 0.55, b[2]], b];
+    }
+    function dot(p, color) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), mat(color)); s.position.set(p[0], p[1], p[2]); return s; }
+    function wire(pts, color, tags, name, info) { reg(group(tube(pts, color), dot(pts[0], color), dot(pts[pts.length - 1], color)), tags, name, info); }
+    const pill = (c, dark) => ({ h: 0.8, bg: hex(c), fg: dark ? '#2a1700' : '#ffffff' });
+
+    const tableMesh = box(96, 0.2, 60, 0xdbe3df, -4, -0.1, -4); scene.add(tableMesh);
+
+    // ---- ESP32-S3 DevKitC-1 (node board). J1 = front header, pin 1 (3V3) at the module end, 21-22 (5V, GND) at the USB end.
+    reg(group(
+      box(13, 0.25, 5, 0x1e2326, -20, 0.5, 2),
+      box(3.6, 0.55, 3.2, 0xbfc5c9, -15.8, 0.9, 2, { m: 0.6, r: 0.35 }),
+      box(1.5, 0.3, 3.2, 0x2b3036, -13.9, 0.78, 2),
+      box(1.3, 0.7, 1.5, 0xb8bcbf, -26.4, 0.95, 2, { m: 0.6, r: 0.3 })
+    ), ['base', 'esp'], 'ESP32-S3 DevKitC-1 (บอร์ด node)', 'ใช้ไฟจาก USB ช่อง COM เหมือนเดิม · ห้ามต่อราง 5V ของ LM2596 เข้าขา 5V ของบอร์ดตอนเสียบ USB');
+    const J1z = 4.15, pinX = k => -14.3 - (k - 1) * 0.55;
+    const hdr = new THREE.Group();
+    for (let k = 1; k <= 22; k++) { hdr.add(box(0.36, 0.5, 0.36, 0x111111, pinX(k), 0.85, J1z)); hdr.add(box(0.36, 0.5, 0.36, 0x111111, pinX(k), 0.85, -0.15)); }
+    reg(hdr, ['base', 'esp'], 'หัวต่อ J1 และ J3', 'J1 คือแถวด้านหน้า นับขา 1 (3V3) จากฝั่งโมดูล · ขา 21–22 (5V, GND) อยู่ฝั่งพอร์ต USB');
+    const PIN = {};
+    function usedPin(k, text, color, t, info, lx, ly, dark) {
+      const x = pinX(k); PIN[k] = [x, 1.5, J1z];
+      reg(group(box(0.16, 0.55, 0.16, 0xd4a640, x, 1.3, J1z, { m: 0.7, r: 0.3 }), cyl(0.42, 0.08, color, x, 1.12, J1z)), [t], text, info);
+      tag(text, lx, ly, 6.2, { h: 0.85, bg: hex(color), fg: dark ? '#2a1700' : '#ffffff' }, [t]);
+    }
+    usedPin(10, 'GPIO17 · J1 #10', C.sig, 'pin17', 'สัญญาณ PWM 50 Hz ไปสายส้มของเซอร์โว (SERVO_PIN)', -18.0, 2.8, true);
+    usedPin(22, 'GND · J1 #22', C.gnd, 'pingnd', 'GND ของบอร์ด ต้องต่อรวมกับ GND ของ LM2596 และเซอร์โว', -25.85, 2.6);
+    tag('ESP32-S3 · บอร์ด node', -20.5, 2.0, 0.6, { h: 0.95 }, ['base', 'esp']);
+
+    // ---- breadboard: x -9.5..5.5, z -2.9..5.6. GND rail z = -2.2 (blue), + rail z = -1.65 (red) = 5 V rail here
+    reg(group(box(15, 0.9, 8.5, 0xf2f0ea, -2, 0.45, 1.35)), ['base', 'bb'], 'บอร์ดทดลอง', 'รางยาวด้านหลังต่อถึงกันตลอดแนว · วงจรนี้ใช้ราง + เป็นราง 5V และราง − เป็นราง GND');
+    const HX = n => -9.1 + n * 0.55;
+    const holes = []; for (let n = 0; n <= 26; n++) { holes.push([HX(n), -2.2], [HX(n), -1.65]); for (let r = 0; r < 5; r++) holes.push([HX(n), -0.6 + r * 0.55], [HX(n), 2.8 + r * 0.55]); }
+    const hm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.04, 0.2), mat(0x8f8c84), holes.length);
+    const mtx = new THREE.Matrix4(); holes.forEach(([x, z], i) => { mtx.makeTranslation(x, 0.91, z); hm.setMatrixAt(i, mtx); });
+    reg(hm, ['base', 'bb']);
+    reg(box(14.4, 0.03, 0.12, 0x2f6fe0, -2, 0.92, -2.6), ['rail', 'base'], 'ราง GND (แถบน้ำเงิน)', 'GND ทุกตัวมารวมที่นี่: ESP32, LM2596 OUT−, ขา − ของตัวเก็บประจุ, สายน้ำตาลของเซอร์โว');
+    reg(box(14.4, 0.03, 0.12, 0xd23a2e, -2, 0.92, -1.25), ['rail5', 'base'], 'ราง 5V (แถบแดง)', 'ไฟ 5.0 V จาก LM2596 OUT+ · ใช้เลี้ยงเซอร์โวเท่านั้น ห้ามเอา 12 V มาไว้ตรงนี้');
+    tag('ราง 5V', -10.6, 1.5, -1.0, pill(C.v5), ['rail5', 'base']);
+    tag('ราง GND', -10.6, 1.5, -2.9, { h: 0.8, bg: hex(0x2f6fe0), fg: '#fff' }, ['rail', 'base']);
+    const railG = x => [x, 0.95, -2.2], rail5 = x => [x, 0.95, -1.65];
+
+    // ---- capacitor 10000 uF standing over both rails (+ leg in 5 V rail, - leg with the stripe in GND rail)
+    const CapX = HX(19);
+    reg(group(
+      box(0.1, 0.5, 0.1, 0xc0c4c6, CapX, 1.1, -1.65, { m: 0.6 }), box(0.1, 0.5, 0.1, 0xc0c4c6, CapX, 1.1, -2.2, { m: 0.6 }),
+      cyl(1.0, 3.2, 0x1d2b4f, CapX, 2.95, -1.93), box(0.45, 3.0, 0.08, 0xe7e9ec, CapX, 2.95, -2.94),
+      cyl(1.0, 0.06, 0xb9bdc0, CapX, 4.57, -1.93, { m: 0.6, r: 0.3 })
+    ), ['cap'], 'ตัวเก็บประจุ 10000 µF', 'มีขั้ว: แถบขาวคือขา − ลงราง GND · ขายาวคือขา + เข้าราง 5V · ต้องทน 10 V ขึ้นไป · ถ้ากลับขั้วอาจบวมหรือระเบิด');
+    tag('10000 µF', CapX + 2.2, 4.2, -1.9, { h: 0.8 }, ['cap']);
+    tag('−', CapX, 1.4, -3.4, pill(C.gnd), ['cap']);
+
+    // ---- LM2596 buck module, IN side faces the jack (z -7), OUT side faces the breadboard (z -1.4)
+    const LMx = 11, inP = [10.3, 1.0, -6.9], inM = [11.7, 1.0, -6.9], outP = [10.3, 1.0, -1.5], outM = [11.7, 1.0, -1.5];
+    const knob = cyl(0.18, 0.3, 0xd4a640, LMx + 1.0, 1.65, -3.2, { m: 0.6 });
+    reg(group(
+      box(3.2, 0.2, 6, 0x1f5fa8, LMx, 0.4, -4.2),
+      cyl(0.9, 0.9, 0x2a2a2a, LMx - 0.4, 0.95, -4.6),
+      box(0.9, 0.9, 1.8, 0x2b6fd1, LMx + 1.0, 0.95, -3.2), knob,
+      cyl(0.45, 1.1, 0x1b1b1b, LMx + 0.9, 1.05, -5.9), cyl(0.45, 1.1, 0x1b1b1b, LMx + 0.9, 1.05, -2.0),
+      box(1.0, 0.35, 0.9, 0x111111, LMx - 0.9, 0.65, -2.4),
+      box(0.4, 0.12, 0.4, 0xd4a640, inP[0], 0.55, inP[2], { m: 0.6 }), box(0.4, 0.12, 0.4, 0xd4a640, inM[0], 0.55, inM[2], { m: 0.6 }),
+      box(0.4, 0.12, 0.4, 0xd4a640, outP[0], 0.55, outP[2], { m: 0.6 }), box(0.4, 0.12, 0.4, 0xd4a640, outM[0], 0.55, outM[2], { m: 0.6 })
+    ), ['lm'], 'LM2596 (12 V → 5 V)', 'ด้าน IN รับ 12 V จากแจ็ค · ด้าน OUT จ่าย 5 V ให้ราง 5V · ตัวปรับสีฟ้า: หมุนสกรูทองเพื่อตั้งแรงดันขาออก (หลายรอบกว่าจะเปลี่ยน)');
+    tag('IN+', inP[0] - 0.4, 2.1, inP[2] - 0.2, pill(C.v12), ['lm']);
+    tag('IN−', inM[0] + 0.5, 2.9, inM[2] - 0.2, pill(C.gnd), ['lm']);
+    tag('OUT+', outP[0] - 0.5, 2.1, outP[2] + 0.3, pill(C.v5), ['lm']);
+    tag('OUT−', outM[0] + 0.6, 2.9, outM[2] + 0.3, pill(C.gnd), ['lm']);
+    tag('LM2596 · ตั้ง 5.0 V', LMx + 4.6, 2.4, -4.2, { h: 0.85 }, ['lm']);
+
+    // ---- DC jack + adapter
+    const plusP = [10.4, 0.7, -8.6], minusP = [11.6, 0.7, -8.6];
+    const plug = cyl(0.45, 1.2, 0xc2c6c9, 11, 0.7, -13.6, { m: 0.6, r: 0.3 }); plug.rotation.x = Math.PI / 2;
+    reg(group(
+      box(2.4, 1.4, 3, 0x1b1d1e, 11, 0.7, -11.5),
+      box(2.6, 1.1, 1.3, 0x2e8b57, 11, 0.55, -9.35),
+      cyl(0.35, 0.2, 0xc9cdd0, 10.4, 1.2, -9.35, { m: 0.6, r: 0.3 }),
+      cyl(0.35, 0.2, 0xc9cdd0, 11.6, 1.2, -9.35, { m: 0.6, r: 0.3 })
+    ), ['jack'], 'แจ็ค DC ตัวเมีย (ขันน็อต)', 'ขั้ว + และ − ขันสายด้านหน้า · ถ้าต่อพัดลมไว้แล้ว ขั้ว + จะมี 2 สาย (พัดลม ขา 2 และ LM2596 IN+)');
+    tag('+', 9.3, 2.1, -9.3, pill(C.v12), ['jack']);
+    tag('−', 12.7, 2.1, -9.3, pill(C.gnd), ['jack']);
+    reg(group(plug, tube([[11, 0.7, -14.2], [12.6, 0.45, -16], [17, 0.55, -16.2], [19.9, 1.2, -14.2]], 0x111111, 0.26), box(5, 3, 6.4, 0x1c1e1f, 22.4, 1.5, -13.5)),
+      ['adapter'], 'อะแดปเตอร์ 12V 2A', 'เสียบเป็นอย่างสุดท้าย หลังเช็กสายครบและตั้ง LM2596 แล้ว');
+    tag('อะแดปเตอร์ 12V 2A', 22.4, 4.0, -13.5, { h: 0.9 }, ['adapter']);
+
+    // ---- MG996R servo behind the breadboard; output shaft up, horn turns between closed (0) and open (90 deg)
+    const SVx = -4, SVz = -9.5, shaft = [SVx - 1.1, 4.25, SVz];
+    reg(group(
+      box(4.1, 3.8, 2.0, 0x161718, SVx, 1.9, SVz),
+      box(5.6, 0.25, 2.0, 0x161718, SVx, 3.0, SVz),
+      cyl(0.9, 0.35, 0x161718, shaft[0], 3.95, SVz),
+      cyl(0.25, 0.5, 0xd4a640, shaft[0], 4.2, SVz, { m: 0.6 })
+    ), ['servo'], 'MG996R', 'เซอร์โวเปิดปิดฝาช่องดัก · กินกระแสตอนเริ่มหมุนได้หลายแอมป์ จึงต้องใช้ไฟ 5 V จาก LM2596 ไม่ใช่จาก USB');
+    const horn = new THREE.Group(); horn.position.set(shaft[0], 4.5, SVz);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.2, 0.55), mat(0xf2f2f0)); arm.position.x = 1.3; horn.add(arm);
+    horn.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.22, 24), mat(0xf2f2f0)));
+    reg(horn, ['servo'], 'แขนเซอร์โว (horn)', 'ติดกับฝาช่องดัก · ถอดฝาออกก่อนจนกว่าจะปรับ SERVO_CLOSED_US และ SERVO_OPEN_US กับฝาจริงเสร็จ');
+    tag('MG996R', SVx + 3.6, 3.6, SVz - 0.5, { h: 0.9 }, ['servo']);
+
+    // servo cable -> 3-pin female plug (brown, red, orange), then jumpers
+    const SC = { g: [-1.8, 1.05, -5.2], v: [-1.1, 1.05, -5.2], s: [-0.4, 1.05, -5.2] };
+    reg(group(
+      tube([[SVx + 2.05, 1.0, SVz + 0.4], [-1.4, 0.7, -8.0], [-1.3, 0.55, -6.2]], 0x6b3e26, 0.12),
+      tube([[SVx + 2.05, 1.0, SVz + 0.55], [-1.1, 0.75, -8.0], [-1.1, 0.6, -6.2]], 0xc62828, 0.12),
+      tube([[SVx + 2.05, 1.0, SVz + 0.7], [-0.8, 0.8, -8.0], [-0.7, 0.65, -6.2]], 0xf08c1a, 0.12),
+      box(2.2, 0.8, 1.1, 0x141516, -1.1, 0.45, -5.5)
+    ), ['sconn', 'servo'], 'สายเซอร์โว 3 เส้น', 'น้ำตาล = GND · แดง = +5V · ส้ม = สัญญาณ · ใช้สาย jumper ตัวผู้เสียบเข้าหัวตัวเมีย');
+    tag('น้ำตาล', SC.g[0] - 1.6, 1.4, -5.0, { h: 0.7, bg: '#6b3e26', fg: '#fff' }, ['sconn']);
+    tag('ส้ม', SC.s[0] + 1.2, 1.4, -5.0, { h: 0.7, bg: '#f08c1a', fg: '#2a1700' }, ['sconn']);
+
+    // ---- wires
+    wire(hop(inP.slice(), plusP, 1.2).reverse(), C.v12, ['w-in+'], 'แจ็ค + → LM2596 IN+', '12 V เข้าตัวลดแรงดัน');
+    wire(hop(minusP, inM, 1.6), C.gnd, ['w-in-'], 'แจ็ค − → LM2596 IN−', '');
+    wire(hop(outP, rail5(HX(25)), 1.4), C.v5, ['w-out+'], 'LM2596 OUT+ → ราง 5V', 'วัดให้ได้ 5.0 V ก่อนต่อสายนี้');
+    wire(hop(outM, railG(HX(26)), 2.2), C.gnd, ['w-out-'], 'LM2596 OUT− → ราง GND', '');
+    wire(hop(PIN[22], railG(HX(1)), 3.5), C.gnd, ['w-espgnd'], 'GND ร่วม: J1 #22 → ราง GND', 'ถ้าไม่มีสายนี้ สัญญาณจาก GPIO17 จะไม่มีจุดอ้างอิงร่วมกับเซอร์โว เซอร์โวจะสั่นหรือไม่ขยับ');
+    wire(hop(SC.g, railG(HX(13)), 1.3), C.gnd, ['w-sg'], 'เซอร์โว น้ำตาล → ราง GND', '');
+    wire(hop(SC.v, rail5(HX(15)), 1.1), C.v5, ['w-s5'], 'เซอร์โว แดง → ราง 5V', 'ไฟเลี้ยงมอเตอร์ของเซอร์โว');
+    wire(hop(SC.s, PIN[10], 5.0), C.sig, ['w-ssig'], 'เซอร์โว ส้ม → GPIO17 (J1 #10)', 'PWM 50 Hz · pulse 1000 µs = ปิด, 2000 µs = เปิด (ค่าเริ่มต้น ต้องปรับกับฝาจริง)');
+
+    // ---- highlight a step
+    let active = null;
+    function applyDim() {
+      for (const o of items) {
+        const t = o.userData.tags; let op = 1;
+        if (active) op = t.some(x => active.includes(x)) ? 1 : (t.includes('base') ? 0.42 : 0.1);
+        o.material.opacity = op; o.material.depthWrite = op > 0.9;
+      }
+    }
+    onHighlight = tags => { active = tags; applyDim(); tip.hidden = true; };
+    if (activeStep >= 0) onHighlight(STEPS[activeStep].tags);
+
+    // ---- theme
+    function applyTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      const st = cs.getPropertyValue('--stage').trim(), tb = cs.getPropertyValue('--table').trim();
+      if (st) scene.background = new THREE.Color(st);
+      if (tb) tableMesh.material.color.set(tb);
+    }
+    applyTheme();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+    new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // ---- size
+    let first = true;
+    function resize() {
+      const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      if (first) { first = false; homeView(); }
+    }
+    new ResizeObserver(resize).observe(view); resize();
+    $('resetView').addEventListener('click', homeView);
+
+    // ---- tooltip
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    function pick(cx, cy) {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hits = ray.intersectObjects(items.filter(o => o.isMesh && o.material.opacity > 0.3), false);
+      const hit = hits.find(x => x.object.userData.name);
+      if (!hit) { tip.hidden = true; renderer.domElement.style.cursor = ''; return; }
+      const u = hit.object.userData; tip.textContent = '';
+      tip.append(el('b', null, u.name)); if (u.info) tip.append(el('span', null, u.info));
+      tip.hidden = false; renderer.domElement.style.cursor = 'help';
+      const vw = view.clientWidth, vh = view.clientHeight, tw = tip.offsetWidth, th = tip.offsetHeight;
+      let x = cx - r.left + 14, y = cy - r.top + 14;
+      if (x + tw > vw - 8) x = Math.max(8, cx - r.left - tw - 14);
+      if (y + th > vh - 8) y = Math.max(8, cy - r.top - th - 14);
+      tip.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    }
+    let down = null;
+    renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) pick(e.clientX, e.clientY); });
+    renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') tip.hidden = true; });
+    renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) pick(e.clientX, e.clientY); down = null; });
+    renderer.domElement.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+    // ---- loop: horn eases to the selected angle
+    let angle = 0, last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const target = mode === 'open' ? -Math.PI / 2 : 0;
+      angle = reduce ? target : angle + (target - angle) * Math.min(1, dt * 5);
+      horn.rotation.y = angle;
+      controls.update(); renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
