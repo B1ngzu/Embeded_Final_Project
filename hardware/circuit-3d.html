@@ -94,11 +94,14 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
       <tr><td class="n">5</td><td class="p"><span class="sw" style="background:#14a08f"></span>GPIO5</td><td>INMP441 WS</td></tr>
       <tr><td class="n">6</td><td class="p"><span class="sw" style="background:#14a08f"></span>GPIO6</td><td>INMP441 SD</td></tr>
       <tr><td class="n">7</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO7</td><td>DS18B20 DAT</td></tr>
-      <tr><td class="n">8</td><td class="p"><span class="sw" style="background:#3a74e0"></span>GPIO15</td><td>พัดลม ขา 4 PWM</td></tr>
+      <tr><td class="n">8</td><td class="p"><span class="sw" style="background:#3a74e0"></span>GPIO15</td><td>IRLZ44N ตัวที่ 2 Gate + 4.7k ลง GND · Drain → พัดลม ขา 4 PWM</td></tr>
       <tr><td class="n">9</td><td class="p"><span class="sw" style="background:#3a74e0"></span>GPIO16</td><td>พัดลม ขา 3 TACH + 4.7k ขึ้น 3V3</td></tr>
       <tr><td class="n">10</td><td class="p"><span class="sw" style="background:#a8651c"></span>GPIO17</td><td>เซอร์โว สายส้ม</td></tr>
-      <tr><td class="n">11</td><td class="p"><span class="sw" style="background:#2f9a52"></span>GPIO18</td><td>IRLZ44N Gate + 4.7k ลง GND</td></tr>
-      <tr><td class="n">21</td><td class="p"><span class="sw" style="background:#f08a12"></span>5V</td><td>LM2596 OUT+</td></tr>
+      <tr><td class="n">11</td><td class="p"><span class="sw" style="background:#2f9a52"></span>GPIO18</td><td>IRLZ44N ตัวที่ 1 Gate (ฮีตเตอร์) + 4.7k ลง GND</td></tr>
+      <tr><td class="n">12</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO8</td><td>LD2410C OUT (interrupt)</td></tr>
+      <tr><td class="n">15</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO9</td><td>LD2410C TX (UART1 RX)</td></tr>
+      <tr><td class="n">16</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO10</td><td>LD2410C RX (UART1 TX)</td></tr>
+      <tr><td class="n">21</td><td class="p"><span class="sw" style="background:#f08a12"></span>5Vin</td><td>LM2596 OUT+ (ตอนติดตั้งจริงไม่มี USB เท่านั้น)</td></tr>
       <tr><td class="n">22</td><td class="p"><span class="sw" style="background:var(--gnd)"></span>GND</td><td>GND รวมทุกตัว</td></tr>
     </tbody></table></div>
     <div class="tbl"><h2>ขา J1 · เกตเวย์</h2><table>
@@ -106,14 +109,10 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
       <tr><td class="n">1</td><td class="p"><span class="sw" style="background:#e86aa8"></span>3V3</td><td>SCD40 VCC · BH1750 VCC</td></tr>
       <tr><td class="n">8</td><td class="p"><span class="sw" style="background:#1aa3cc"></span>GPIO15</td><td>SDA ของ SCD40 และ BH1750</td></tr>
       <tr><td class="n">9</td><td class="p"><span class="sw" style="background:#1aa3cc"></span>GPIO16</td><td>SCL ของ SCD40 และ BH1750</td></tr>
-      <tr><td class="n">10</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO17</td><td>LD2410C RX (UART1 TX)</td></tr>
-      <tr><td class="n">11</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO18</td><td>LD2410C TX (UART1 RX)</td></tr>
-      <tr><td class="n">12</td><td class="p"><span class="sw" style="background:#8a5bd6"></span>GPIO8</td><td>LD2410C OUT</td></tr>
-      <tr><td class="n">21</td><td class="p"><span class="sw" style="background:#f08a12"></span>5V</td><td>LD2410C VCC</td></tr>
       <tr><td class="n">22</td><td class="p"><span class="sw" style="background:var(--gnd)"></span>GND</td><td>GND ทุกตัว · BH1750 ADDR</td></tr>
     </tbody></table></div>
   </div>
-  <p class="note">ขนาดและตำแหน่งเป็นแบบร่างให้เห็นภาพการต่อสาย ไม่ใช่ขนาดจริงทุกชิ้น ขาของ ESP32-S3 อิงหัวต่อ J1 ของ DevKitC-1 เช็กชื่อขาบนบอร์ดจริงอีกครั้งก่อนต่อ</p>
+  <p class="note">ขนาดและตำแหน่งเป็นแบบร่างให้เห็นภาพการต่อสาย ไม่ใช่ขนาดจริงทุกชิ้น ขาของ ESP32-S3 อิงหัวต่อ J1 ของ DevKitC-1 เช็กชื่อขาบนบอร์ดจริงอีกครั้งก่อนต่อ · อัปเดต 6 ธ.ค.: LD2410C ย้ายมาโหนด (ขา 8/9/10 ไฟ 5V จาก LM2596), ขา PWM ของพัดลมผ่าน IRLZ44N ตัวที่ 2 (<code>FAN_PWM_INVERTED 1</code>) · บอร์ดที่ใช้จริงเป็นรุ่นเลียนแบบ ขา 5Vin รับไฟเข้าอย่างเดียว ห้ามต่อราง 5V เข้าขา 5Vin ตอนเสียบ USB</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -249,7 +248,7 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   lead('ds',[V(DX,0.9,DZ+0.7),V(DX+4,0.25,DZ+3),V(HX-4,0.25,DZ+3),V(HX+0.6,0.2,HZ+1.4)],0x161616,0.14);
   var probe=cyl('ds',0.28,2.2,HX+1.4,0.32,HZ+1.4,0xb8bec2,{metalness:0.8});probe.rotation.z=Math.PI/2;
 
-  part('fan','พัดลม Arctic P12 Pro 120 mm','ขา 4 PWM←GPIO15 · ขา 3 TACH→GPIO16 · ขา 2 ←12V · ขา 1 GND',C.fan,'node');
+  part('fan','พัดลม Arctic P12 Pro 120 mm','ขา 4 PWM←Drain ของ IRLZ44N ตัวที่ 2 (Gate←GPIO15) · ขา 3 TACH→GPIO16 · ขา 2 ←12V · ขา 1 GND',C.fan,'node');
   var FX=NX+17,FZ=-9;
   bx('fan',12,2.5,12,FX,1.25,FZ,0x1b1d20);cyl('fan',5.6,2.6,FX,1.3,FZ,0x30343a);cyl('fan',1.9,2.7,FX,1.32,FZ,0x111111);
   label('พัดลม 120 mm',V(FX,4.6,FZ));
@@ -266,19 +265,34 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   var SRV={sig:V(NX-1.3,0.3,-6.4),v5:V(NX-1,0.3,-6.4),gnd:V(NX-0.7,0.3,-6.4)};
   label('MG996R',V(SX,5.6,SZ-0.8));
 
-  part('mos','IRLZ44N (คุมฮีตเตอร์)','ด้านหน้าหันมาทางกล้อง ขาซ้าย→ขวา: Gate · Drain · Source · Gate←GPIO18 · Drain←ฟิล์ม · Source→ราง GND',C.heat,'node');
+  part('mos','IRLZ44N ตัวที่ 1 (คุมฮีตเตอร์)','ด้านหน้าหันมาทางกล้อง ขาซ้าย→ขวา: Gate · Drain · Source · Gate←GPIO18 · Drain←ฟิล์ม · Source→ราง GND',C.heat,'node');
   var QX=NX+4,QZ=ZB+SH[0];
   bx('mos',1.0,1.0,0.45,QX,1.95,QZ,0x151515);bx('mos',1.0,1.1,0.12,QX,2.6,QZ-0.28,0xc0c6ca,{metalness:0.8});
   [-PITCH,0,PITCH].forEach(function(o){cyl('mos',0.035,1.0,QX+o,1.35,QZ,0xc0c6ca,{metalness:0.8});});
   var MOS={g:V(QX-PITCH,TOP,ZB+SH[2]),d:V(QX,TOP,ZB+SH[2]),s:V(QX+PITCH,TOP,ZB+SH[2])};
   [[QX-PITCH,C.heat],[QX,C.heat],[QX+PITCH,0x6b7570]].forEach(function(s){stripMark(s[0],ZB+SH[0],ZB+SH[4],s[1]);});
-  label('IRLZ44N',V(QX+3.0,4.8,QZ-0.6),{leader:V(QX+0.5,2.6,QZ)});
+  label('IRLZ44N (ฮีตเตอร์)',V(QX+1.0,5.6,QZ-1.8),{leader:V(QX+0.5,2.6,QZ)});
   label('G  D  S',V(QX,0.95,ZB+2.75),{small:true});
 
-  part('res','ตัวต้านทาน 4.7kΩ × 2','ตัวที่ 1: แถว Gate → ราง GND (pull-down) · ตัวที่ 2: แถว TACH → ราง 3V3 (pull-up)',0xd9c49a,'node');
+  part('res','ตัวต้านทาน 4.7kΩ × 3','ตัวที่ 1: Gate ฮีตเตอร์ → ราง GND (pull-down) · ตัวที่ 2: แถว TACH → ราง 3V3 (pull-up) · ตัวที่ 3: Gate พัดลม → ราง GND (pull-down)',0xd9c49a,'node');
   resistor('res',V(QX-PITCH,TOP,ZB+SH[4]),BG(QX-0.9));
   var TX=NX+6;stripMark(TX,ZA-SH[0],ZA-SH[4],C.fan);
   resistor('res',V(TX,TOP,ZA-SH[4]),A3(TX+0.55));
+
+  part('mos2','IRLZ44N ตัวที่ 2 (คุมพัดลม)','open-drain ดึงขา PWM ของพัดลมลง GND · Gate←GPIO15 · Drain→พัดลม ขา 4 · Source→ราง GND · logic กลับด้าน (FAN_PWM_INVERTED 1)',C.fan,'node');
+  var Q2X=NX+7,Q2Z=ZB+SH[0];
+  bx('mos2',1.0,1.0,0.45,Q2X,1.95,Q2Z,0x151515);bx('mos2',1.0,1.1,0.12,Q2X,2.6,Q2Z-0.28,0xc0c6ca,{metalness:0.8});
+  [-PITCH,0,PITCH].forEach(function(o){cyl('mos2',0.035,1.0,Q2X+o,1.35,Q2Z,0xc0c6ca,{metalness:0.8});});
+  var MOS2={g:V(Q2X-PITCH,TOP,ZB+SH[2]),d:V(Q2X,TOP,ZB+SH[2]),s:V(Q2X+PITCH,TOP,ZB+SH[2])};
+  [[Q2X-PITCH,C.fan],[Q2X,C.fan],[Q2X+PITCH,0x6b7570]].forEach(function(s){stripMark(s[0],ZB+SH[0],ZB+SH[4],s[1]);});
+  label('IRLZ44N (พัดลม)',V(Q2X+2.6,4.8,Q2Z+1.6),{leader:V(Q2X+0.5,2.6,Q2Z)});
+  resistor('res',V(Q2X-PITCH,TOP,ZB+SH[4]),BG(Q2X-0.9));
+
+  part('ld','เรดาร์ LD2410C','ย้ายมาโหนด 6 ธ.ค. (ต้องใช้ 5V จาก LM2596) · OUT→GPIO8 (interrupt) · TX→GPIO9 · RX←GPIO10 · VCC←ราง 5V ห้ามใช้ 3V3 · 256000 baud',C.ld,'node');
+  var LDX=NX-3.5,LDZ=ZB+SH[4],LD={};
+  bx('ld',2.6,1.8,0.16,LDX,TOP+0.9+0.6,LDZ+0.1,0x1d3f6e);bx('ld',1.2,0.6,0.08,LDX,TOP+1.6,LDZ+0.2,0xb7a24a);
+  ['vcc','gnd','tx','rx','out'].forEach(function(n,i){var x=LDX-4*PITCH+i*2*PITCH;cyl('ld',0.035,0.7,x,TOP+0.3,LDZ,0xd4b04a,{metalness:0.7});LD[n]=V(x,TOP,ZB+SH[1]);stripMark(x,ZB+SH[0],ZB+SH[4],C.ld);});
+  label('LD2410C',V(LDX-2.5,5.4,LDZ+3.6),{leader:V(LDX,3.3,LDZ+0.1)});
 
   part('lm','LM2596 (12V → 5V)','IN+ ← 12V · IN− ← GND อะแดปเตอร์ · OUT+ → ราง 5V · OUT− → ราง GND · ตั้ง 5.0V ก่อนต่อ',C.v5,'node');
   var LX=NX-14,LZ=-1;
@@ -305,7 +319,7 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   // board power: ESP pins → rails once, then devices take power from the rails
   t(['nesp','nbb'],NP['3V3'],A3(ECX+2.87),C.v33,2.2,'ESP32 ขา 1 (3V3) → ราง + ล่างบอร์ด A (ราง 3V3)');
   t(['nesp','nbb'],NP['GND'],AG(ECX-2.464),C.gnd,1.8,'ESP32 ขา 22 (GND) → ราง − ล่างบอร์ด A',true);
-  t(['nesp','lm'],NP['5V'],B5(ECX-2.21),C.v5,3.6,'ESP32 ขา 21 (5V) ← ราง + บนบอร์ด B (ราง 5V)');
+  t(['nesp','lm'],NP['5V'],B5(ECX-2.21),C.v5,3.6,'ESP32 ขา 21 (5Vin) ← ราง 5V · ใช้ตอนติดตั้งจริงที่ไม่มี USB เท่านั้น ห้ามต่อตอนเสียบ USB');
   t('nbb',AG(NX-7.6),BG(NX-7.6),C.gnd,4.2,'สายเชื่อมราง GND บอร์ด A ↔ บอร์ด B',true);
   t(['lm','nbb'],LM.outP,B5(NX-7.9),C.v5,2.4,'LM2596 OUT+ → ราง 5V');
   t(['lm','nbb'],LM.outN,BG(NX-7.3),C.gnd,2.6,'LM2596 OUT− → ราง GND',true);
@@ -324,7 +338,9 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   t('ds',NP['GPIO7'],DS.dat,C.ds,4,'GPIO7 ↔ DS18B20 DAT');
   t('ds',A3(NX-7.2),DS.vcc,C.v33,4.4,'ราง 3V3 → DS18B20 +');
   t('ds',AG(NX-6.8),DS.gnd,C.gnd,4.2,'ราง GND → DS18B20 −',true);
-  t('fan',NP['GPIO15'],FAN.pwm,C.fan,3.6,'GPIO15 → พัดลม ขา 4 PWM');
+  t(['fan','mos2'],NP['GPIO15'],MOS2.g,C.fan,3.6,'GPIO15 → แถว Gate ของ IRLZ44N ตัวที่ 2');
+  t(['fan','mos2'],MOS2.d,FAN.pwm,C.fan,2.2,'แถว Drain ของ IRLZ44N ตัวที่ 2 → พัดลม ขา 4 PWM');
+  t('mos2',V(Q2X+PITCH,TOP,ZB+SH[4]),BG(Q2X+0.8),C.gnd,0.6,'แถว Source ของ IRLZ44N ตัวที่ 2 → ราง GND',true);
   t(['fan','res'],NP['GPIO16'],V(TX,TOP,ZA-SH[1]),0x7aa5f5,2.4,'GPIO16 → แถว TACH (แถวเดียวกับตัวต้านทาน pull-up)');
   t(['fan','res'],V(TX,TOP,ZA-SH[2]),FAN.tach,0x7aa5f5,2.0,'พัดลม ขา 3 TACH → แถว TACH');
   t('fan',AG(NX+7.6),FAN.gnd,C.gnd,1.8,'ราง GND → พัดลม ขา 1',true);
@@ -334,17 +350,22 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   t('mos',NP['GPIO18'],MOS.g,C.heat,3,'GPIO18 → แถว Gate ของ IRLZ44N');
   t(['heat','mos'],HEAT.b,MOS.d,C.heat,3,'ฟิล์มทำความร้อน สาย B → แถว Drain ของ IRLZ44N');
   t('mos',V(QX+PITCH,TOP,ZB+SH[4]),BG(QX+0.8),C.gnd,0.6,'แถว Source ของ IRLZ44N → ราง GND',true);
+  t('ld',NP['GPIO8'],LD.out,C.ld,3.4,'GPIO8 ← LD2410C OUT (HIGH = มีคน)');
+  t('ld',NP['GPIO9'],LD.tx,C.ld,3.8,'GPIO9 (UART1 RX) ← LD2410C TX');
+  t('ld',NP['GPIO10'],LD.rx,C.ld,4.2,'GPIO10 (UART1 TX) → LD2410C RX');
+  t('ld',V(LD.vcc.x,TOP,ZB+SH[0]),B5(LDX-2.2),C.v5,3.0,'ราง 5V → LD2410C VCC');
+  t('ld',V(LD.gnd.x,TOP,ZB+SH[0]),BG(LDX-1.8),C.gnd,2.8,'ราง GND → LD2410C GND',true);
 
   // ======================= GATEWAY (right) =======================
   var GX=26;
-  part('gbb','บอร์ดทดลอง (เกตเวย์)','2 อันวางห่างกันเล็กน้อยให้ ESP32 คร่อม · รางล่างบอร์ด A: + = 5V, − = GND · รางบนบอร์ด B: + = 3V3, − = GND',0xe2dccb,'gw');
+  part('gbb','บอร์ดทดลอง (เกตเวย์)','2 อันวางห่างกันเล็กน้อยให้ ESP32 คร่อม · รางล่างบอร์ด A: ใช้แค่ − = GND · รางบนบอร์ด B: + = 3V3, − = GND',0xe2dccb,'gw');
   breadboard('gbb',GX,-2.75,2.75,ZA,true,true);breadboard('gbb',GX,ZB-1.65,ZB+2.75,ZB,false,true);
   var gA5=function(x){return rail(ZA,'+',-1,x);},gAG=function(x){return rail(ZA,'-',-1,x);},gB3=function(x){return rail(ZB,'+',1,x);},gBG=function(x){return rail(ZB,'-',1,x);};
   part('gesp','ESP32-S3 เกตเวย์','DevKitC-1 N16R8 · รับ ESP-NOW ส่งขึ้น MQTT/TLS · ไฟเข้าทาง USB',PCB,'gw');
   var GCX=GX-3;
   var GP=esp32('gesp',GCX,ECZ);
   label('ESP32-S3 เกตเวย์',V(GCX-2,6.2,ECZ+6.2),{leader:V(GCX-1,2.4,ECZ+0.9)});
-  label('5V',V(GX+8.9,1.6,-2.3),{small:true});label('3V3',V(GX+8.9,1.6,ZB+2.3),{small:true});
+  label('3V3',V(GX+8.9,1.6,ZB+2.3),{small:true});
 
   function i2cModule(k,cx,n,w,col,chip){
     var z=ZB+SH[4],pins={};
@@ -359,12 +380,6 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   var BX2=GX+5.9;var BH=i2cModule('bh',BX2,['vcc','gnd','scl','sda','addr'],2.8,0x1e57b8,function(){cyl('bh',0.25,0.2,BX2,1.9,ZB+SH[4]+1.0,0x111111);});
   label('BH1750',V(BX2+1.4,3.2,ZB+7.6),{leader:V(BX2,1.9,ZB+2.4)});
 
-  part('ld','เรดาร์ LD2410C','เสียบบอร์ด A · TX→GPIO18 · RX←GPIO17 · OUT→GPIO8 · VCC←ราง 5V · 256000 baud',C.ld,'gw');
-  var LDX=GX+4,LDZ=ZA-SH[4],LD={};
-  bx('ld',2.6,1.8,0.16,LDX,TOP+0.9+0.6,LDZ-0.1,0x1d3f6e);bx('ld',1.2,0.6,0.08,LDX,TOP+1.6,LDZ-0.2,0xb7a24a);
-  ['vcc','gnd','tx','rx','out'].forEach(function(n,i){var x=LDX-4*PITCH+i*2*PITCH;cyl('ld',0.035,0.7,x,TOP+0.3,LDZ,0xd4b04a,{metalness:0.7});LD[n]=V(x,TOP,ZA-SH[1]);stripMark(x,ZA-SH[0],ZA-SH[4],C.ld);});
-  label('LD2410C',V(LDX,5.0,LDZ-3.4),{leader:V(LDX,3.3,LDZ-0.1)});
-
   part('usb','หัวชาร์จ USB 5V','จ่ายไฟเกตเวย์ผ่านพอร์ต USB-C (ฝั่งขา 21–22)',C.v5,'gw');
   bx('usb',3,3,3,GX-15,1.5,-6,0xf1f1f1);
   lead('usb',[V(GX-13.5,1,-6),V(GX-9,0.3,-1),V(GCX-4,1.8,ECZ),V(GCX-3.4,2.2,ECZ)],0x2a2a2a,0.16);
@@ -372,7 +387,6 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
 
   function g(k,a,b,c,l,tip,gg){return tube(k,a,b,c,l,tip,gg,'gw');}
   g(['gesp','gbb'],GP['3V3'],gB3(GCX+2.87),C.v33,3.6,'ESP32 ขา 1 (3V3) → ราง + บนบอร์ด B (ราง 3V3)');
-  g(['gesp','gbb'],GP['5V'],gA5(GCX-2.21),C.v5,1.9,'ESP32 ขา 21 (5V) → ราง + ล่างบอร์ด A (ราง 5V)');
   g(['gesp','gbb'],GP['GND'],gAG(GCX-2.464),C.gnd,1.7,'ESP32 ขา 22 (GND) → ราง − ล่างบอร์ด A',true);
   g('gbb',gAG(GX-7.6),gBG(GX-7.6),C.gnd,4.2,'สายเชื่อมราง GND บอร์ด A ↔ บอร์ด B',true);
   g(['scd','bh'],GP['GPIO15'],SCD.sda,C.i2c,3.4,'GPIO15 ↔ SCD40 SDA');
@@ -384,11 +398,6 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   g('bh',V(BH.vcc.x,TOP,ZB+SH[0]),gB3(BX2+1.9),C.v33,2.6,'ราง 3V3 → BH1750 VCC');
   g('bh',V(BH.gnd.x,TOP,ZB+SH[0]),gBG(BX2+1.7),C.gnd,2.3,'ราง GND → BH1750 GND',true);
   g('bh',V(BH.addr.x,TOP,ZB+SH[0]),gBG(BX2+2.1),C.gnd,1.8,'BH1750 ADDR → ราง GND (address 0x23)',true);
-  g('ld',GP['GPIO17'],LD.rx,C.ld,2.6,'GPIO17 (UART1 TX) → LD2410C RX');
-  g('ld',GP['GPIO18'],LD.tx,C.ld,3.0,'GPIO18 (UART1 RX) ← LD2410C TX');
-  g('ld',GP['GPIO8'],LD.out,C.ld,3.4,'GPIO8 ← LD2410C OUT');
-  g('ld',V(LD.vcc.x,TOP,ZA-SH[0]),gA5(LDX-2.2),C.v5,2.6,'ราง 5V → LD2410C VCC');
-  g('ld',V(LD.gnd.x,TOP,ZA-SH[0]),gAG(LDX-1.8),C.gnd,2.3,'ราง GND → LD2410C GND',true);
 
   // ESP-NOW link arc
   var LINK=[];

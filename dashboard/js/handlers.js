@@ -40,7 +40,7 @@ function selectNode(node){
   cSnd.data.labels=[];cSnd.data.datasets[0].data=[];cSnd.update();
   cTemp.data.labels=[];cTemp.data.datasets.forEach(s=>s.data=[]);cTemp.update();
   showSeq(n);showDet(n);
-  tile('t-snd',n.snd,1);tile('t-temp',n.temp,1);
+  tile('t-snd',n.snd,1);tile('t-temp',n.temp,1);if(n.pres!==undefined)tile('t-pres',n.pres===null?null:label(n.pres));
   lastStatus=n.seen;
   renderNodes();
 }
@@ -81,11 +81,13 @@ function onStatus(node,d){
   let msg='seq '+(seq===null?NA:seq)+' · '+lv(snd,0,'dBFS','sound');
   if(has(d,'peak_hz'))msg+=' · '+lv(peak,0,'Hz','peak');
   msg+=' · '+lv(temp,1,'°C','temp');
+  const pr=d.presence, pres=pr===null||pr===undefined?null:((pr===1||pr===true)?'Yes':'No');   // LD2410C on the node
+  if(has(d,'presence'))msg+=' · person '+(pres===null?NA:pres.toLowerCase());
 
   const n=nodeOf(node);
   if(!n){log(node,'err','too many nodes, ignored');return;}
   if(n.nid!==nid){n.nid=nid;if(node===selNode)document.querySelectorAll('.nodeName').forEach(e=>e.textContent='('+nid+')');}
-  n.seen=Date.now();n.temp=temp;n.snd=snd;
+  n.seen=Date.now();n.temp=temp;n.snd=snd;if(has(d,'presence'))n.pres=pres;
   trackSeq(n,seq);
   if(node!==selNode){log(node,'',msg);return;}   // other nodes: counted and listed, detail panel stays
 
@@ -95,6 +97,7 @@ function onStatus(node,d){
   $('sndBar').style.width=snd===null?'0':clamp((snd+80)/80*100,0,100)+'%';
   $('sndNow').textContent=snd===null?NA:snd.toFixed(1);$('sndNow').className=snd===null?'na':'';
   tile('t-temp',temp,1);
+  if(has(d,'presence'))tile('t-pres',pres===null?null:label(pres));
   const inMosq=peak!==null&&peak>=350&&peak<=800;
   tile('t-peak',peak===null?null:Math.round(peak),0,inMosq?'✓ In mosquito range':(peak!==null?'Outside mosquito range':''));
   $('t-peak').querySelector('.sub').classList.toggle('hit',inMosq);
@@ -139,17 +142,13 @@ function onEvent(node,d){
 function onEnv(d){
   lastEnv=Date.now();
   const co2=num(d.co2_ppm,0,40000),t=num(d.temp_c,-40,125),rh=num(d.rh,0,100),lux=num(d.lux,0,200000);
-  const p=d.presence;
-  const pres=p===null||p===undefined?null:((p===1||p===true)?'Yes':'No');
   tile('t-co2',co2,0);tile('t-rt',t,1);tile('t-rh',rh,0);tile('t-lux',lux,0);
-  tile('t-pres',pres===null?null:label(pres));
   roomTemp=t;
   const parts=[],miss=[];
   co2===null?miss.push('CO₂'):parts.push('CO₂ '+co2.toFixed(0)+' ppm');
   t===null?miss.push('°C'):parts.push(t.toFixed(1)+' °C');
   rh===null?miss.push('RH'):parts.push('RH '+rh.toFixed(0)+'%');
   lux===null?miss.push('lux'):parts.push('lux '+lux.toFixed(0));
-  pres===null?miss.push('presence'):parts.push('presence '+pres.toLowerCase());
   log('gateway','env','env · '+parts.concat(miss.length?[NA+': '+miss.join(', ')]:[]).join(' · '));
 }
 function setGw(on){

@@ -62,7 +62,8 @@ try:
                 print(f"{node} seq {st['seq']} dropped (simulated loss)")
                 continue
             msg = {"node_id": node, "seq": st["seq"], "temp_c": round(st["temp"], 2),
-                   "sound_dbfs": round(random.uniform(-62, -38), 1), "event": "telemetry"}
+                   "sound_dbfs": round(random.uniform(-62, -38), 1),
+                   "presence": int(random.random() < 0.5), "event": "telemetry"}   # LD2410C is on the node (6 Dec)
             client.publish(f"moztrap/{node}/status", json.dumps(msg))
             if random.random() < 0.15:
                 st["seq"] += 1                               # detect uses the same counter as status
@@ -73,7 +74,7 @@ try:
             print("status", msg)
         if not args.no_gateway:
             env = {"co2_ppm": random.randint(450, 900), "temp_c": round(random.uniform(26, 31), 1),
-                   "rh": random.randint(50, 75), "lux": random.randint(0, 300), "presence": random.random() < 0.5}
+                   "rh": random.randint(50, 75), "lux": random.randint(0, 300)}
             client.publish("moztrap/gateway/env", json.dumps(env))
         time.sleep(2)
 except KeyboardInterrupt:

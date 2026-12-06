@@ -13,4 +13,5 @@ typedef struct __attribute__((packed)) {
   float    temp_c;      // DS18B20 (NaN if probe missing)
   float    confidence;  // AI confidence for EV_DETECT (0 for telemetry)
   float    sound_dbfs;  // INMP441 RMS level in dBFS (0 = full scale, quiet room ~ -60; NaN if mic missing)
+  uint8_t  presence;    // LD2410C OUT on the node: 1 = person in range, 0 = nobody (added 6 Dec)
 } Msg;

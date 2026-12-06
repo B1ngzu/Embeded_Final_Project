@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}</style>
+<title>วงจรพัดลม MozTrap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 3D bench (ESP32 left, breadboard centre, fan right) beside a numbered wiring list; connection table + pre-power checks below; stacks on phones */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --fg:#1b2420; --muted:#5d6b65; --line:#d3dbd7; --grid:#e8eeeb;
+  --accent:#1f7a6a; --ctl:#e7edea; --ctl-on:#1f7a6a; --ctl-on-fg:#ffffff;
+  --stage:#eaf0ed; --table:#dbe3df; --warn-bg:#fdf1dc; --warn-fg:#6e4300; --warn-line:#efd3a2;
+  --sans:"IBM Plex Sans Thai",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412;
+  --stage:#141a17; --table:#222b27; --warn-bg:#33270f; --warn-fg:#f1c879; --warn-line:#5a4520; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412;
+  --stage:#141a17; --table:#222b27; --warn-bg:#33270f; --warn-fg:#f1c879; --warn-line:#5a4520; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 36px}
+.wrap{max-width:1220px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px;text-wrap:balance}
+h2{font-size:16px;font-weight:600;margin:0}
+code{font-family:var(--mono);font-size:.92em;background:var(--ctl);padding:1px 5px;border-radius:4px}
+.sub{color:var(--muted);margin:0;max-width:76ch}
+.warn{margin:0;padding:10px 14px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-line);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+#view{width:100%;height:min(64vh,580px);min-height:360px;position:relative;background:var(--stage)}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+.nogl{padding:24px;color:var(--muted)}
+.tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;max-width:280px;padding:8px 10px;background:var(--panel);color:var(--fg);
+  border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tip b{display:block;font-weight:600;font-size:14px}.tip span{display:block;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:center}
+.seg{display:inline-flex;gap:2px;background:var(--ctl);border-radius:8px;padding:2px}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--ctl);border:0;border-radius:6px;padding:8px 12px;cursor:pointer;min-height:38px}
+.seg button{background:transparent;font-family:var(--mono);font-size:13px}
+button[aria-pressed="true"]{background:var(--ctl-on);color:var(--ctl-on-fg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.readout{margin:0;padding:2px 12px 10px;font-size:14px}
+.readout .chain{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.readout .chip{font-family:var(--mono);font-size:12.5px;background:var(--ctl);border-radius:5px;padding:2px 7px}
+.readout .arrow{color:var(--muted)}
+.readout .note{color:var(--muted);font-size:13px;margin-top:4px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0 12px 8px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:18px;height:4px;border-radius:2px;display:inline-block}
+.hint{color:var(--muted);font-size:13px;padding:0 12px 12px;margin:0}
+.steps{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 8px 10px}
+.steps h2{padding:0 6px 8px}
+.steps ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.step{display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px;align-items:start}
+.step input{width:20px;height:20px;margin:10px 0 0 4px;accent-color:var(--accent)}
+.sbtn{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;text-align:left;background:transparent;padding:7px 8px;border-radius:6px;width:100%}
+.sbtn:hover{background:var(--ctl)}
+.sbtn[aria-pressed="true"]{background:var(--ctl);outline:2px solid var(--accent)}
+.sbtn .n{font-family:var(--mono);font-size:12px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;margin-top:1px}
+.sbtn b{display:block;font-weight:600}.sbtn span.d{display:block;color:var(--muted);font-size:13px}
+.step.done .sbtn b{text-decoration:line-through;text-decoration-color:var(--muted)}
+.steps .note{color:var(--muted);font-size:12.5px;margin:8px 8px 0}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+@media (max-width:920px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card ul{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto;min-width:0}
+.tbl h2{padding:12px 14px 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 14px;border-top:1px solid var(--grid);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600}
+td.p{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>วงจรพัดลม MozTrap</h1>
+    <p class="sub">พัดลม 4 ขา Arctic P12 Pro PST ต่อกับบอร์ด node ผ่าน IRLZ44N แบบ open-drain ตรงกับ <code>FAN_PWM_INVERTED 1</code> ใน <code>node/node.ino</code> · ชิ้นเล็ก (MOSFET, ขาหัวต่อ) ขยายให้เห็นชัด ไม่ได้เป็นสัดส่วนจริง</p>
+  </header>
+  <p class="warn">ยังไม่เคยต่อกับของจริง: เช็กขา 4 จากสันพลาสติกของหัวพัดลม และวัดแจ็ค DC ให้ได้ +12 V ก่อนเสียบเข้าพัดลมทุกครั้ง</p>
+
+  <div class="grid">
+    <section class="stage" aria-label="โมเดล 3D">
+      <div id="view"><div class="tip" id="tip" hidden></div></div>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="จำลองสถานะของ control task">
+          <button id="mListen" type="button" aria-pressed="true">LISTENING</button>
+          <button id="mSuck" type="button" aria-pressed="false">SUCKING</button>
+        </div>
+        <button id="showAll" type="button">แสดงทุกสาย</button>
+        <button id="resetView" type="button">มุมเริ่มต้น</button>
+      </div>
+      <div class="readout" id="readout" aria-live="polite"></div>
+      <div class="legend" id="legend"></div>
+      <p class="hint">ลากเพื่อหมุน · ล้อเมาส์หรือบีบนิ้วเพื่อซูม · ชี้หรือแตะสายและชิ้นส่วนเพื่อดูว่าคืออะไร · กดขั้นตอนทางขวาเพื่อดูเฉพาะสายของขั้นนั้น</p>
+    </section>
+    <aside class="steps" aria-label="ขั้นตอนต่อสาย">
+      <h2>ต่อทีละขั้น</h2>
+      <ol id="steps"></ol>
+      <p class="note">เครื่องหมายถูกเก็บไว้ในเบราว์เซอร์นี้เครื่องเดียว</p>
+    </aside>
+  </div>
+
+  <div class="cols">
+    <section class="tbl" aria-label="ตารางต่อสาย">
+      <h2>ตารางต่อสาย</h2>
+      <table>
+        <thead><tr><th>จาก</th><th>ไป</th><th>หมายเหตุ</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>ก่อนเสียบอะแดปเตอร์ 12V</h2>
+      <ul>
+        <li>วัดแจ็ค DC: สายแดงมัลติมิเตอร์ที่ขั้ว +, สายดำที่ขั้ว − ต้องได้ประมาณ +12 V (ถ้าได้ −12 V แปลว่าขั้วกลับ)</li>
+        <li>ขา 2 (+12V) ของพัดลมต้องไม่ไปแตะขาไหนของ ESP32 หรือราง GND</li>
+        <li>GND ของ ESP32 อะแดปเตอร์ MOSFET และพัดลมต่อรวมที่ราง GND จุดเดียวกัน</li>
+        <li>R pull-up ของ TACH ต่อขึ้น 3V3 เท่านั้น ห้าม 5V</li>
+        <li>upload <code>node-control</code> ให้เสร็จก่อน แล้วค่อยเสียบ 12 V เป็นอย่างสุดท้าย</li>
+        <li>ตอน <code>LISTENING</code> ถ้าพัดลมยังหมุนช้า ๆ อยู่ เป็นพฤติกรรมของพัดลม PWM บางรุ่น ไม่ใช่ต่อผิด</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  const C = { v12: 0xd23a2e, gnd: 0x59605c, gate: 0x7b5cd6, pwm: 0x2f6fe0, tach: 0xe08a1e, v33: 0xd94f8a };
+  const hex = n => '#' + n.toString(16).padStart(6, '0');
+  const $ = id => document.getElementById(id);
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // ---------------------------------------------------------------- steps, legend, table (no 3D needed)
+  const STEPS = [
+    { t: 'GND ร่วม', d: 'ESP32 J1 #22 (GND) → ราง GND (แถบน้ำเงิน) ของบอร์ดทดลอง', c: C.gnd, tags: ['w-espgnd', 'pingnd', 'rail'] },
+    { t: 'เสียบ IRLZ44N', d: 'หันด้านตัวหนังสือเข้าหาตัว ขาจากซ้ายไปขวา G – D – S · ต่อ S → ราง GND', c: C.gnd, tags: ['mos', 'w-s', 'rail'] },
+    { t: 'R 4.7k ที่ Gate', d: 'จากแถวของ G ลงราง GND · กันไม่ให้ MOSFET เปิดเองตอนบอร์ดกำลังบูต', c: C.gate, tags: ['mos', 'r1', 'rail'] },
+    { t: 'PWM เข้า Gate', d: 'ESP32 J1 #8 (GPIO15) → แถวของ G', c: C.gate, tags: ['mos', 'w-gate', 'pin15'] },
+    { t: 'Drain → พัดลม ขา 4', d: 'แถวของ D → ขา 4 (PWM) ของหัวตัวเมีย 4 รู · ขา 4 คือขาที่อยู่นอกสันพลาสติก', c: C.pwm, tags: ['mos', 'w-pwm', 'conn'] },
+    { t: 'TACH (ข้ามได้)', d: 'R 4.7k จาก J1 #1 (3V3) ไปจุด TACH · J1 #9 (GPIO16) → จุด TACH · พัดลม ขา 3 → จุด TACH', c: C.tach, tags: ['r2', 'w-33', 'w-t16', 'w-t3', 'pin16', 'pin3v3', 'conn'] },
+    { t: 'GND ของพัดลม', d: 'พัดลม ขา 1 → ราง GND', c: C.gnd, tags: ['w-fgnd', 'conn', 'rail'] },
+    { t: 'ไฟ 12V (ทำเป็นอย่างสุดท้าย)', d: 'แจ็ค − → ราง GND · แจ็ค + → พัดลม ขา 2 โดยตรง ไม่ผ่านบอร์ดทดลอง · เสียบอะแดปเตอร์หลัง upload โค้ดแล้ว', c: C.v12, tags: ['jack', 'adapter', 'w-12', 'w-jgnd', 'conn', 'rail'] },
+  ];
+  const ROWS = [
+    ['ESP32 J1 #22 GND', 'ราง GND', C.gnd, ''],
+    ['IRLZ44N S (ขาขวา)', 'ราง GND', C.gnd, ''],
+    ['IRLZ44N G (ขาซ้าย)', 'R 4.7k → ราง GND', C.gate, 'pull-down'],
+    ['ESP32 J1 #8 GPIO15', 'IRLZ44N G', C.gate, 'PWM 25 kHz'],
+    ['IRLZ44N D (ขากลาง)', 'พัดลม ขา 4 PWM', C.pwm, 'tab โลหะ = D'],
+    ['ESP32 J1 #1 3V3', 'R 4.7k → จุด TACH', C.v33, 'ห้าม 5V'],
+    ['ESP32 J1 #9 GPIO16', 'จุด TACH', C.tach, 'ISR นับพัลส์'],
+    ['พัดลม ขา 3 TACH', 'จุด TACH', C.tach, ''],
+    ['พัดลม ขา 1 GND', 'ราง GND', C.gnd, ''],
+    ['แจ็ค DC −', 'ราง GND', C.gnd, ''],
+    ['แจ็ค DC +', 'พัดลม ขา 2 +12V', C.v12, 'ไม่ผ่านบอร์ดทดลอง'],
+  ];
+  const LEGEND = [['12 V', C.v12], ['GND', C.gnd], ['GPIO15 → Gate', C.gate], ['Drain → PWM', C.pwm], ['TACH', C.tach], ['3V3', C.v33]];
+
+  const rowsEl = $('rows');
+  ROWS.forEach(([a, b, c, n]) => {
+    const tr = el('tr'); const td1 = el('td', 'p'); const sw = el('i', 'sw'); sw.style.background = hex(c);
+    td1.append(sw, document.createTextNode(a)); tr.append(td1, el('td', 'p', b), el('td', null, n)); rowsEl.append(tr);
+  });
+  const legEl = $('legend');
+  LEGEND.forEach(([t, c]) => { const s = el('span'); const i = el('i'); i.style.background = hex(c); s.append(i, document.createTextNode(t)); legEl.append(s); });
+
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem('moztrap-fan-steps') || '{}') || {}; } catch (e) { done = {}; }
+  const saveDone = () => { try { localStorage.setItem('moztrap-fan-steps', JSON.stringify(done)); } catch (e) {} };
+  const stepBtns = [];
+  let activeStep = -1;
+  let onHighlight = () => {};
+  STEPS.forEach((s, i) => {
+    const li = el('li', 'step'); if (done[i]) li.classList.add('done');
+    const cb = el('input'); cb.type = 'checkbox'; cb.id = 'step-done-' + i; cb.checked = !!done[i];
+    cb.setAttribute('aria-label', 'ต่อขั้น ' + (i + 1) + ' แล้ว');
+    cb.addEventListener('change', () => { done[i] = cb.checked; li.classList.toggle('done', cb.checked); saveDone(); });
+    const b = el('button', 'sbtn'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    const n = el('span', 'n', String(i + 1)); n.style.background = hex(s.c);
+    const tx = el('span'); tx.append(el('b', null, s.t), el('span', 'd', s.d));
+    b.append(n, tx);
+    b.addEventListener('click', () => selectStep(activeStep === i ? -1 : i));
+    li.append(cb, b); $('steps').append(li); stepBtns.push(b);
+  });
+  function selectStep(i) {
+    activeStep = i;
+    stepBtns.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    onHighlight(i < 0 ? null : STEPS[i].tags);
+  }
+  $('showAll').addEventListener('click', () => selectStep(-1));
+
+  // mode readout (works without 3D too)
+  let mode = 'listen';
+  const READ = {
+    listen: { chain: ['GPIO15 = HIGH', 'MOSFET นำกระแส', 'ขา 4 ถูกดึงลง GND', 'พัดลม 0%'], note: 'LISTENING: fanSet(0) → เพราะ FAN_PWM_INVERTED 1 บอร์ดจึงส่ง duty 100% ไปที่ Gate · พัดลมเงียบ ไมค์ฟังได้' },
+    suck: { chain: ['GPIO15 = LOW', 'MOSFET ไม่นำกระแส', 'ขา 4 ถูก pull-up ในพัดลม', 'พัดลม 100%'], note: 'SUCKING: fanSet(100) ประมาณ 10 วินาทีหลังเจอยุง · ช่วงนี้ไม่นับผลของโมเดลเพราะเสียงพัดลมกลบ' },
+  };
+  function renderReadout() {
+    const r = READ[mode], box = $('readout'); box.textContent = '';
+    const ch = el('span', 'chain');
+    r.chain.forEach((t, i) => { if (i) ch.append(el('span', 'arrow', '→')); ch.append(el('span', 'chip', t)); });
+    box.append(ch, el('span', 'note', r.note));
+    $('mListen').setAttribute('aria-pressed', String(mode === 'listen'));
+    $('mSuck').setAttribute('aria-pressed', String(mode === 'suck'));
+  }
+  $('mListen').addEventListener('click', () => { mode = 'listen'; renderReadout(); });
+  $('mSuck').addEventListener('click', () => { mode = 'suck'; renderReadout(); });
+  renderReadout();
+
+  // ---------------------------------------------------------------- 3D
+  const view = $('view'), tip = $('tip');
+  if (typeof THREE === 'undefined' || !THREE.OrbitControls) { view.append(el('p', 'nogl', 'โหลดตัวแสดงผล 3D ไม่ได้ ใช้ขั้นตอนและตารางต่อสายด้านล่างแทน')); return; }
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { view.append(el('p', 'nogl', 'เบราว์เซอร์นี้แสดง 3D (WebGL) ไม่ได้ ใช้ขั้นตอนและตารางต่อสายด้านล่างแทน')); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  view.prepend(renderer.domElement);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const fontsReady = Promise.race([
+    document.fonts && document.fonts.load ? document.fonts.load('600 48px "IBM Plex Sans Thai"').catch(() => {}) : Promise.resolve(),
+    new Promise(r => setTimeout(r, 1500)),
+  ]);
+  fontsReady.then(build);
+
+  function build() {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 8; controls.maxDistance = 120;
+    const TARGET = new THREE.Vector3(-1, 0, -1);
+    function homeView() {
+      const a = camera.aspect || 1.6, k = a < 1.35 ? Math.min(1.9, 1.35 / a) : 1;
+      camera.position.set(-1, 40 * k, 40 * k); controls.target.copy(TARGET); controls.update();
+    }
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x5a6360, 0.85));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(12, 40, 24); scene.add(sun);
+
+    const items = [];
+    function reg(obj, tags, name, info) {
+      obj.traverse(o => {
+        if (!(o.isMesh || o.isSprite)) return;
+        o.material = o.material.clone(); o.material.transparent = true;
+        o.userData = { tags: tags || [], name: name || '', info: info || '' };
+        items.push(o);
+      });
+      scene.add(obj); return obj;
+    }
+    const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: o.r != null ? o.r : 0.65, metalness: o.m || 0 });
+    function box(w, h, d, color, x, y, z, o) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, o)); m.position.set(x, y, z); return m; }
+    function cyl(r, h, color, x, y, z, o) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat(color, o)); m.position.set(x, y, z); return m; }
+    function group(...ch) { const g = new THREE.Group(); ch.forEach(c => g.add(c)); return g; }
+    function labelCanvas(text, o) {
+      const fs = 48, pad = 16, c = document.createElement('canvas'), x = c.getContext('2d');
+      const font = '600 ' + fs + 'px "IBM Plex Sans Thai","IBM Plex Mono",system-ui,sans-serif';
+      x.font = font; const w = Math.ceil(x.measureText(text).width) + pad * 2, hh = Math.round(fs + pad * 1.3);
+      c.width = w; c.height = hh; x.font = font;
+      if (o.bg) {
+        const r = hh * 0.3; x.beginPath(); x.moveTo(r, 0); x.arcTo(w, 0, w, hh, r); x.arcTo(w, hh, 0, hh, r); x.arcTo(0, hh, 0, 0, r); x.arcTo(0, 0, w, 0, r); x.closePath();
+        x.fillStyle = o.bg; x.fill();
+      }
+      x.fillStyle = o.fg || '#17201c'; x.textBaseline = 'middle'; x.fillText(text, pad, hh / 2 + 2);
+      return c;
+    }
+    function label(text, o = {}) {
+      const c = labelCanvas(text, Object.assign({ bg: 'rgba(255,255,255,0.94)' }, o));
+      const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+      const h = o.h || 1; s.scale.set(h * c.width / c.height, h, 1); s.renderOrder = 5; s.raycast = () => {};
+      return s;
+    }
+    function tag(text, x, y, z, o, tags) { const s = label(text, o); s.position.set(x, y, z); reg(s, tags || ['base']); return s; }
+    function tube(pts, color, r) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal');
+      return new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(48, pts.length * 24), r || 0.17, 8, false), mat(color, { r: 0.45 }));
+    }
+    function hop(a, b, h) {
+      const m = [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + h, (a[2] + b[2]) / 2];
+      return [a, [a[0], a[1] + h * 0.55, a[2]], m, [b[0], b[1] + h * 0.55, b[2]], b];
+    }
+    function dot(p, color) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), mat(color)); s.position.set(p[0], p[1], p[2]); return s; }
+    function wire(pts, color, tags, name, info) { reg(group(tube(pts, color), dot(pts[0], color), dot(pts[pts.length - 1], color)), tags, name, info); }
+    const onWhite = { fg: '#ffffff' };
+    const pill = (c, dark) => ({ h: 0.8, bg: hex(c), fg: dark ? '#2a1700' : '#ffffff' });
+
+    // bench
+    const tableMesh = box(96, 0.2, 60, 0xdbe3df, 0, -0.1, -2); scene.add(tableMesh);
+
+    // ---- ESP32-S3 DevKitC-1 (node board). J1 = front header, pin 1 (3V3) at the module end, 21-22 (5V, GND) at the USB end.
+    reg(group(
+      box(13, 0.25, 5, 0x1e2326, -20, 0.5, 2),
+      box(3.6, 0.55, 3.2, 0xbfc5c9, -15.8, 0.9, 2, { m: 0.6, r: 0.35 }),
+      box(1.5, 0.3, 3.2, 0x2b3036, -13.9, 0.78, 2),
+      box(1.3, 0.7, 1.5, 0xb8bcbf, -26.4, 0.95, 2, { m: 0.6, r: 0.3 })
+    ), ['base', 'esp'], 'ESP32-S3 DevKitC-1 (บอร์ด node)', 'เสียบ USB ช่อง COM กับ Mac ไว้เหมือนเดิม · บอร์ดใช้ไฟจาก USB ไม่ต้องใช้ 12 V');
+    const J1z = 4.15, pinX = k => -14.3 - (k - 1) * 0.55;
+    const hdr = new THREE.Group();
+    for (let k = 1; k <= 22; k++) { hdr.add(box(0.36, 0.5, 0.36, 0x111111, pinX(k), 0.85, J1z)); hdr.add(box(0.36, 0.5, 0.36, 0x111111, pinX(k), 0.85, -0.15)); }
+    reg(hdr, ['base', 'esp'], 'หัวต่อ J1 และ J3', 'J1 คือแถวด้านหน้า นับขา 1 (3V3) จากฝั่งโมดูล · ขา 21–22 (5V, GND) อยู่ฝั่งพอร์ต USB');
+    const PIN = {};
+    function usedPin(k, text, color, t, info, lx, ly, dark) {
+      const x = pinX(k); PIN[k] = [x, 1.5, J1z];
+      reg(group(box(0.16, 0.55, 0.16, 0xd4a640, x, 1.3, J1z, { m: 0.7, r: 0.3 }), cyl(0.42, 0.08, color, x, 1.12, J1z)), [t], text, info);
+      tag(text, lx, ly, 6.2, { h: 0.85, bg: hex(color), fg: dark ? '#2a1700' : '#ffffff' }, [t]);
+    }
+    usedPin(1, '3V3 · J1 #1', C.v33, 'pin3v3', 'ไฟ 3.3 V สำหรับ R pull-up ของ TACH เท่านั้น', -12.4, 4.0);
+    usedPin(8, 'GPIO15 · J1 #8', C.gate, 'pin15', 'สัญญาณ PWM 25 kHz ไปที่ Gate ของ IRLZ44N (FAN_PWM_PIN)', -16.6, 2.6);
+    usedPin(9, 'GPIO16 · J1 #9', C.tach, 'pin16', 'รับพัลส์ TACH 2 ครั้งต่อรอบ · ISR onTach() นับ (E2)', -20.4, 4.0, true);
+    usedPin(22, 'GND · J1 #22', C.gnd, 'pingnd', 'GND ของบอร์ด ต้องต่อรวมกับ GND ของอะแดปเตอร์', -25.85, 2.6);
+    tag('ESP32-S3 · บอร์ด node', -20.5, 2.0, 0.6, { h: 0.95 }, ['base', 'esp']);
+
+    // ---- breadboard: x -9.5..5.5, z -2.9..5.6. GND rail z = -2.2, + rail z = -1.65 (unused), blocks: upper z -0.6..1.6, lower z 2.8..5.0
+    reg(group(box(15, 0.9, 8.5, 0xf2f0ea, -2, 0.45, 1.35)), ['base', 'bb'], 'บอร์ดทดลอง', 'ช่องในแนวเดียวกัน (5 รู) ของแต่ละบล็อกต่อถึงกัน · รางยาวด้านหลังต่อถึงกันตลอดแนว');
+    const HX = n => -9.1 + n * 0.55;
+    const holes = []; for (let n = 0; n <= 26; n++) { holes.push([HX(n), -2.2], [HX(n), -1.65]); for (let r = 0; r < 5; r++) holes.push([HX(n), -0.6 + r * 0.55], [HX(n), 2.8 + r * 0.55]); }
+    const hm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.04, 0.2), mat(0x8f8c84), holes.length);
+    const mtx = new THREE.Matrix4(); holes.forEach(([x, z], i) => { mtx.makeTranslation(x, 0.91, z); hm.setMatrixAt(i, mtx); });
+    reg(hm, ['base', 'bb']);
+    reg(box(14.4, 0.03, 0.12, 0x2f6fe0, -2, 0.92, -2.6), ['rail', 'base'], 'ราง GND (แถบน้ำเงิน)', 'GND ทุกตัวมารวมที่รางนี้: ESP32, MOSFET S, R pull-down, พัดลม ขา 1, แจ็ค −');
+    reg(box(14.4, 0.03, 0.12, 0xd23a2e, -2, 0.92, -1.25), ['base'], 'ราง + (ไม่ใช้)', 'วงจรนี้ไม่ใช้รางนี้ · อย่าเอา 12 V มาไว้บนบอร์ดทดลองใกล้ขา ESP32');
+    tag('ราง GND', -10.6, 1.5, -2.6, { h: 0.8, bg: hex(0x2f6fe0), fg: '#fff' }, ['rail', 'base']);
+
+    // ---- IRLZ44N (front = text side faces +z). Legs G D S at holes n=9, 11, 13 in lower block row z=3.9.
+    const Gx = HX(9), Dx = HX(11), Sx = HX(13), LZ = 3.9, PZ = 5.0;
+    const Gp = [Gx, 0.95, PZ], Dp = [Dx, 0.95, PZ], Sp = [Sx, 0.95, PZ];
+    const mos = group(
+      box(0.22, 0.95, 0.14, 0xc0c4c6, Gx, 1.35, LZ, { m: 0.6, r: 0.35 }),
+      box(0.22, 0.95, 0.14, 0xc0c4c6, Dx, 1.35, LZ, { m: 0.6, r: 0.35 }),
+      box(0.22, 0.95, 0.14, 0xc0c4c6, Sx, 1.35, LZ, { m: 0.6, r: 0.35 }),
+      box(3.2, 2.2, 0.85, 0x151617, Dx, 2.9, LZ),
+      box(3.2, 3.3, 0.22, 0xbfc3c6, Dx, 3.35, LZ - 0.55, { m: 0.7, r: 0.3 })
+    );
+    const holeC = cyl(0.42, 0.3, 0x4a4f52, Dx, 4.3, LZ - 0.55); holeC.rotation.x = Math.PI / 2; mos.add(holeC);
+    const faceTex = new THREE.CanvasTexture(labelCanvas('IRLZ44N', { fg: '#d9dcde' })); faceTex.minFilter = THREE.LinearFilter;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.55), new THREE.MeshBasicMaterial({ map: faceTex, transparent: true }));
+    face.position.set(Dx, 3.2, LZ + 0.43); mos.add(face);
+    reg(mos, ['mos'], 'IRLZ44N (MOSFET)', 'หันด้านตัวหนังสือเข้าหาตัว ขาชี้ลง: ซ้าย G · กลาง D · ขวา S · แผ่นโลหะด้านหลังต่อกับ D อย่าให้แตะสายอื่น');
+    tag('G', Gx, 1.25, 5.9, pill(C.gate), ['mos']);
+    tag('D', Dx, 1.25, 5.9, pill(C.pwm), ['mos']);
+    tag('S', Sx, 1.25, 5.9, pill(C.gnd), ['mos']);
+    const strip = (x, z0, z1, color, tags) => reg(box(0.32, 0.03, z1 - z0 + 0.3, color, x, 0.93, (z0 + z1) / 2), tags, 'ช่องแนวเดียวกันต่อถึงกัน', 'ขาของชิ้นส่วนกับปลายสายเสียบอยู่แนวเดียวกันในบล็อก (5 รู) จึงต่อถึงกันโดยไม่ต้องบัดกรี');
+    strip(Gx, 2.8, PZ, C.gate, ['mos', 'r1', 'w-gate']);
+    strip(Dx, LZ, PZ, C.pwm, ['mos', 'w-pwm']);
+    strip(Sx, LZ, PZ, C.gnd, ['mos', 'w-s']);
+
+    // ---- resistors (4.7k = yellow violet red gold), lying along z
+    function resistor(a, b, tags, name, info) {
+      const zc = (a[2] + b[2]) / 2, len = Math.abs(a[2] - b[2]), bl = Math.min(1.8, len - 0.5), sg = Math.sign(b[2] - a[2]);
+      const g = group(tube([a, [a[0], 1.45, a[2] + sg * 0.35], [b[0], 1.45, b[2] - sg * 0.35], b], 0x9aa0a3, 0.06));
+      const body = cyl(0.32, bl, 0xd9c39a, a[0], 1.45, zc); body.rotation.x = Math.PI / 2; g.add(body);
+      [[0xe5c100, -0.55], [0x7a3fa0, -0.3], [0xc62828, -0.05], [0xb8962e, 0.55]].forEach(([c, o]) => {
+        const band = cyl(0.335, 0.13, c, a[0], 1.45, zc + o * sg * bl / 1.8); band.rotation.x = Math.PI / 2; g.add(band);
+      });
+      reg(g, tags, name, info);
+    }
+    resistor([Gx, 0.95, 2.8], [Gx, 0.95, -2.2], ['r1'], 'R 4.7k (pull-down ของ Gate)', 'ปลายหนึ่งอยู่แนวเดียวกับขา G อีกปลายลงราง GND · ตอนบูต GPIO ยังลอย R นี้ทำให้ MOSFET ปิดไว้ก่อน');
+    tag('R 4.7k', Gx - 1.9, 1.9, 0.3, { h: 0.75 }, ['r1']);
+    const Tx = HX(24), Tn = [Tx, 0.95, PZ], Vn = [Tx, 0.95, -0.6];
+    resistor([Tx, 0.95, 2.8], [Tx, 0.95, 0.5], ['r2'], 'R 4.7k (pull-up ของ TACH)', 'ดึงสาย TACH ขึ้น 3.3 V · ขา TACH ของพัดลมเป็น open-collector ถ้าไม่มี R นี้จะอ่าน RPM ไม่ได้');
+    tag('R 4.7k', Tx + 1.9, 1.9, 1.65, { h: 0.75 }, ['r2']);
+    strip(Tx, 2.8, PZ, C.tach, ['r2', 'w-t16', 'w-t3']);
+    strip(Tx, -0.6, 0.5, C.v33, ['r2', 'w-33']);
+    tag('จุด TACH', Tx - 0.2, 1.25, 6.1, pill(C.tach, true), ['r2', 'w-t16', 'w-t3']);
+
+    // ---- fan 4-pin female plug (pin 4 is outside the plastic ridge)
+    const CX = { 4: 7.5, 3: 8.2, 2: 8.9, 1: 9.6 }, pinTop = k => [CX[k], 1.05, 8.2];
+    const conn = group(box(3.0, 0.9, 1.2, 0x141516, 8.55, 0.5, 8.2), box(1.75, 0.32, 0.25, 0x34373a, 8.9, 0.82, 8.92));
+    [1, 2, 3, 4].forEach(k => conn.add(box(0.3, 0.05, 0.3, 0x000000, CX[k], 0.97, 8.2)));
+    reg(conn, ['conn'], 'หัวตัวเมีย 4 รูของพัดลม', 'สันพลาสติกคลุมขา 1–3 · ขาที่อยู่นอกสันคือขา 4 (PWM) · ถัดไปคือ 3 TACH, 2 +12V, 1 GND · สายของ Arctic เป็นสีดำหมด ดูขาจากสันเท่านั้น');
+    tag('4', CX[4], 2.0, 9.4, pill(C.pwm), ['conn']);
+    tag('3', CX[3], 2.8, 9.4, pill(C.tach, true), ['conn']);
+    tag('2', CX[2], 2.0, 9.4, pill(C.v12), ['conn']);
+    tag('1', CX[1], 2.8, 9.4, pill(C.gnd), ['conn']);
+    tag('หัวพัดลม 4 รู', 8.6, 3.7, 9.6, { h: 0.8 }, ['conn']);
+    reg(group(tube([[10.05, 0.5, 8.2], [10.8, 0.8, 7.6], [11.6, 1.2, 6.6], [12.2, 1.3, 6.2]], 0x111111, 0.28)), ['conn', 'fan'], 'สายพัดลม', 'จากตัวพัดลมมาที่หัวตัวเมีย 4 รู (ไม่ใช้ช่อง PST ที่ไว้พ่วงพัดลมตัวที่สอง เพราะช่องนั้นไม่ส่ง TACH)');
+
+    // ---- fan: 120 mm, lying flat; frame x 11.5..24.5, z -6.5..6.5
+    const FC = 0x26292b, fh = 2.6;
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(6.1, 6.1, fh, 48, 1, true), mat(FC)); ring.material.side = THREE.DoubleSide; ring.position.set(18, fh / 2, 0);
+    reg(group(box(13, fh, 1, FC, 18, fh / 2, -6), box(13, fh, 1, FC, 18, fh / 2, 6), box(1, fh, 13, FC, 12, fh / 2, 0), box(1, fh, 13, FC, 24, fh / 2, 0), ring),
+      ['base', 'fan'], 'Arctic P12 Pro PST (12 V)', 'พัดลม 120 mm 4 ขา · ไฟ 12 V เข้าขา 2 · ความเร็วตาม PWM ที่ขา 4 · ส่งพัลส์ TACH ออกขา 3');
+    const rotor = new THREE.Group(); rotor.position.set(18, 1.3, 0);
+    rotor.add(cyl(2.2, 2.0, 0x3a3d40, 0, 0, 0));
+    for (let i = 0; i < 7; i++) {
+      const pivot = new THREE.Group(); pivot.rotation.y = i * Math.PI * 2 / 7;
+      const g = new THREE.BoxGeometry(3.8, 0.12, 1.9); g.translate(4.1, 0, 0);
+      const blade = new THREE.Mesh(g, mat(0x2f3235)); blade.rotation.x = 0.5; pivot.add(blade); rotor.add(pivot);
+    }
+    reg(rotor, ['base', 'fan'], 'ใบพัด', 'กด SUCKING ด้านล่างเพื่อดูพัดลมหมุน');
+    tag('พัดลม 12 V', 18, 4.4, -4.8, { h: 1 }, ['base', 'fan']);
+
+    // ---- DC jack (female, screw terminals) + 12 V adapter
+    const plusP = [10.4, 0.7, -8.6], minusP = [11.6, 0.7, -8.6];
+    const plug = cyl(0.45, 1.2, 0xc2c6c9, 11, 0.7, -13.6, { m: 0.6, r: 0.3 }); plug.rotation.x = Math.PI / 2;
+    reg(group(
+      box(2.4, 1.4, 3, 0x1b1d1e, 11, 0.7, -11.5),
+      box(2.6, 1.1, 1.3, 0x2e8b57, 11, 0.55, -9.35),
+      cyl(0.35, 0.2, 0xc9cdd0, 10.4, 1.2, -9.35, { m: 0.6, r: 0.3 }),
+      cyl(0.35, 0.2, 0xc9cdd0, 11.6, 1.2, -9.35, { m: 0.6, r: 0.3 })
+    ), ['jack'], 'แจ็ค DC ตัวเมีย (ขันน็อต)', 'หัวกลมอะแดปเตอร์เสียบด้านหลัง · ขั้ว + และ − ขันสายด้านหน้า · วัดให้ได้ +12 V ก่อนต่อ');
+    tag('+', 10.4, 2.1, -9.3, pill(C.v12), ['jack']);
+    tag('−', 11.6, 2.1, -9.3, pill(C.gnd), ['jack']);
+    tag('แจ็ค DC', 9.0, 2.9, -11.5, { h: 0.8 }, ['jack']);
+    reg(group(plug, tube([[11, 0.7, -14.2], [12.6, 0.45, -16], [17, 0.55, -16.2], [19.9, 1.2, -14.2]], 0x111111, 0.26), box(5, 3, 6.4, 0x1c1e1f, 22.4, 1.5, -13.5)),
+      ['adapter'], 'อะแดปเตอร์ 12V 2A', 'เสียบปลั๊กเป็นอย่างสุดท้าย หลัง upload โค้ดและเช็กสายครบแล้ว');
+    tag('อะแดปเตอร์ 12V 2A', 22.4, 4.0, -13.5, { h: 0.9 }, ['adapter']);
+
+    // ---- wires
+    const rail = x => [x, 0.95, -2.2];
+    wire(hop(PIN[22], rail(HX(1)), 3.5), C.gnd, ['w-espgnd'], 'GND ร่วม: J1 #22 → ราง GND', 'GND ของบอร์ดกับของอะแดปเตอร์ต้องเป็นจุดเดียวกัน ไม่งั้น MOSFET และ TACH จะทำงานเพี้ยน');
+    wire([Sp, [HX(15), 1.3, 5.3], [HX(15), 1.15, 1.6], rail(HX(15))], C.gnd, ['w-s'], 'S → ราง GND', 'Source ของ MOSFET ลง GND');
+    wire(hop(PIN[8], Gp, 3.2), C.gate, ['w-gate'], 'GPIO15 → G', 'PWM 25 kHz · GPIO HIGH = MOSFET นำ = พัดลมช้า (logic กลับด้าน โค้ดกลับให้แล้ว)');
+    wire([Dp, [Dx, 1.7, 6.3], [2, 2.3, 7.8], [6.6, 1.9, 8.6], [CX[4], 1.7, 8.3], pinTop(4)], C.pwm, ['w-pwm'], 'D → พัดลม ขา 4 (PWM)', 'MOSFET ดึงขา PWM ของพัดลมลง GND · ขาของพัดลมมี pull-up ในตัว GPIO จึงไม่ต้องรับแรงดันนั้นเอง');
+    wire(hop(PIN[9], Tn, 6.5), C.tach, ['w-t16'], 'GPIO16 ← จุด TACH', 'พัลส์จากพัดลม 2 ครั้งต่อรอบ · ISR นับ แล้ว control task แปลงเป็น RPM ทุก 1 วินาที');
+    wire(hop(pinTop(3), Tn, 1.6), C.tach, ['w-t3'], 'พัดลม ขา 3 (TACH) → จุด TACH', 'ข้ามขั้นนี้ได้ถ้ายังไม่ใช้ RPM · บรรทัดสรุปจะขึ้น fan 0 rpm และอาจมี fan stall? ตอน SUCKING');
+    wire(hop(PIN[1], Vn, 7.5), C.v33, ['w-33'], '3V3 → R pull-up', 'ห้ามใช้ 5V เพราะ GPIO ของ ESP32-S3 รับได้แค่ 3.3 V');
+    wire(hop(pinTop(1), rail(HX(25)), 2.8), C.gnd, ['w-fgnd'], 'พัดลม ขา 1 (GND) → ราง GND', '');
+    wire([plusP, [10.4, 1.5, -7.4], [10.6, 1.8, -2], [10.4, 1.9, 5], [9.4, 1.9, 7.3], pinTop(2)], C.v12, ['w-12'], 'แจ็ค + → พัดลม ขา 2 (+12V)', 'ต่อตรงไม่ผ่านบอร์ดทดลอง ให้ 12 V อยู่ห่างจากขา ESP32');
+    wire([minusP, [11.6, 1.8, -7.4], [8.6, 2.9, -4.6], [HX(26), 1.7, -2.7], rail(HX(26))], C.gnd, ['w-jgnd'], 'แจ็ค − → ราง GND', '');
+
+    // ---- highlight a step
+    let active = null;
+    function applyDim() {
+      for (const o of items) {
+        const t = o.userData.tags; let op = 1;
+        if (active) op = t.some(x => active.includes(x)) ? 1 : (t.includes('base') ? 0.42 : 0.1);
+        o.material.opacity = op; o.material.depthWrite = op > 0.9;
+      }
+    }
+    onHighlight = tags => { active = tags; applyDim(); tip.hidden = true; };
+    if (activeStep >= 0) onHighlight(STEPS[activeStep].tags);   // a step picked while 3D was loading
+
+    // ---- theme
+    function applyTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      const st = cs.getPropertyValue('--stage').trim(), tb = cs.getPropertyValue('--table').trim();
+      if (st) scene.background = new THREE.Color(st);
+      if (tb) tableMesh.material.color.set(tb);
+    }
+    applyTheme();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+    new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // ---- size
+    let first = true;
+    function resize() {
+      const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      if (first) { first = false; homeView(); }
+    }
+    new ResizeObserver(resize).observe(view); resize();
+    $('resetView').addEventListener('click', homeView);
+
+    // ---- tooltip
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    function pick(cx, cy) {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hits = ray.intersectObjects(items.filter(o => o.isMesh && o.material.opacity > 0.3), false);
+      const hit = hits.find(x => x.object.userData.name);
+      if (!hit) { tip.hidden = true; renderer.domElement.style.cursor = ''; return; }
+      const u = hit.object.userData; tip.textContent = '';
+      tip.append(el('b', null, u.name)); if (u.info) tip.append(el('span', null, u.info));
+      tip.hidden = false; renderer.domElement.style.cursor = 'help';
+      const vw = view.clientWidth, vh = view.clientHeight, tw = tip.offsetWidth, th = tip.offsetHeight;
+      let x = cx - r.left + 14, y = cy - r.top + 14;
+      if (x + tw > vw - 8) x = Math.max(8, cx - r.left - tw - 14);
+      if (y + th > vh - 8) y = Math.max(8, cy - r.top - th - 14);
+      tip.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    }
+    let down = null;
+    renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) pick(e.clientX, e.clientY); });
+    renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') tip.hidden = true; });
+    renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) pick(e.clientX, e.clientY); down = null; });
+    renderer.domElement.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+    // ---- loop
+    let spin = 0, last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const target = mode === 'suck' ? (reduce ? 2.5 : 16) : 0;
+      spin += (target - spin) * Math.min(1, dt * 1.6);
+      rotor.rotation.y -= spin * dt;
+      controls.update(); renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
