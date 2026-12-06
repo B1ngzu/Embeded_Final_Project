@@ -377,7 +377,9 @@ begin
   select m.ts, m.payload #>> '{}' into gw_ts, gw_val
     from mqtt_messages m where m.topic = 'moztrap/gateway/online' order by m.ts desc limit 1;
   select m.ts into last_any
-    from mqtt_messages m where m.topic <> 'moztrap/gateway/online' order by m.ts desc limit 1;
+    from mqtt_messages m where m.topic <> 'moztrap/gateway/online'
+      and m.topic <> 'moztrap/probe'     -- latency probes from tools/metrics.py are not gateway data
+    order by m.ts desc limit 1;
   lwt_off := coalesce(gw_val = '0' and gw_ts < now() - interval '2 minutes', false);
   off     := lwt_off or coalesce(last_any < now() - interval '10 minutes', false);
   back_on := coalesce(gw_val, '1') <> '0' and coalesce(last_any >= now() - interval '2 minutes', false);
@@ -445,9 +447,10 @@ select cron.schedule('moztrap-line-daily',  '0 1 * * *',  $$select public.moztra
 select cron.schedule('moztrap-alert-check', '* * * * *',  $$select public.moztrap_alert_check()$$);
 select cron.schedule('moztrap-cron-cleanup', '30 1 * * *',                                           -- keep the job log small
   $$delete from cron.job_run_details where end_time < now() - interval '3 days'$$);
--- storage: status (every 2 s) + env (every 5 s) is ~60k rows a day, the free database is 500 MB.
--- Keep those for 3 days (enough for the 24 h charts and yesterday's card); keep detections and
--- gateway online/offline forever, so "all time" and the 7-day chart stay correct.
-select cron.schedule('moztrap-retention', '45 1 * * *',
-  $$delete from public.mqtt_messages where ts < now() - interval '3 days'
-      and topic <> 'moztrap/gateway/online' and coalesce(payload ->> 'event', '') <> 'detect'$$);
+-- storage: status (every 2 s) + env (every 5 s) is ~60k rows (~25 MB) a day; the free database is 500 MB.
+-- M5 asks for the RAW data to be kept and readable, so nothing is deleted for now (~20 days of room).
+-- After the project, if space runs out, schedule this to drop old status/env but keep detections:
+--   select cron.schedule('moztrap-retention', '45 1 * * *',
+--     $$delete from public.mqtt_messages where ts < now() - interval '14 days'
+--         and topic <> 'moztrap/gateway/online' and coalesce(payload ->> 'event', '') <> 'detect'$$);
+select cron.unschedule(jobid) from cron.job where jobname = 'moztrap-retention';

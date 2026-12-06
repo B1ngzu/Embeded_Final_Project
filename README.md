@@ -248,7 +248,7 @@ flowchart LR
 ├── hardware/          # circuit-3d.html (โมเดลวงจร 3D), circuit-3d.png
 ├── tests/mic_test/    # ทดสอบไมค์ INMP441 อย่างเดียว
 ├── supabase/          # schema.sql: ตาราง, view และฟังก์ชัน history (M5)
-├── tools/             # setup_mac.sh, sim_gateway.py (mock สำหรับเทสเท่านั้น), line_alert.py (แจ้งเตือน LINE), supabase_check.py (ตรวจ/export Supabase)
+├── tools/             # setup_mac.sh, sim_gateway.py (mock สำหรับเทสเท่านั้น), line_alert.py (แจ้งเตือน LINE), supabase_check.py (ตรวจ/export Supabase), metrics.py (ค่าวัดผลสำหรับรายงาน)
 ├── docs/              # HANDOFF.md, CHECKSHEET.md (คำสั่งเช็ก/flash/debug)
 └── README.md
 ```
@@ -331,9 +331,18 @@ dashboard --HTTPS (publishable key, อ่านอย่างเดียว)-
    .venv/bin/python tools/supabase_check.py --emqx      # สิทธิ์ของ key + ทดลอง insert แบบเดียวกับ EMQX + history
    .venv/bin/python tools/supabase_check.py --export out/   # export เป็น CSV (เปิดใน Excel ได้) ใช้ในรายงาน
    ```
+6. ค่าวัดผลสำหรับรายงาน (Quantitative Metrics) จากข้อมูลจริงใน Supabase: packet delivery, uptime, latency พร้อม mean / min / max / SD รายชั่วโมง วิธีวัดเขียนไว้หัวไฟล์ `tools/metrics.py`
+   ```bash
+   .venv/bin/python tools/metrics.py --hours 24 --latency 30 --md docs/metrics.md
+   ```
+
+**หลาย node (Scalability):** dashboard แยกข้อมูลตาม node ID ใน topic (`moztrap/<node>/...`) พอมี node ที่ 2 จะขึ้นปุ่มเลือก node พร้อมสถานะ, packet loss และจำนวนยุงของแต่ละตัว · Supabase แยก delivery ตาม node อยู่แล้ว · ทดสอบ 1 node จริง + 2 node จำลองพร้อมกัน:
+```bash
+.venv/bin/python tools/sim_gateway.py --nodes trap-02,trap-03 --no-gateway --loss 0.03   # ส่งเฉพาะ topic ของ node ไม่ยุ่งกับ gateway จริง
+```
 
 > secret / service_role key เขียนข้อมูลได้ทุกอย่าง: ใส่ไว้ใน EMQX และ `.env` เท่านั้น ห้ามใส่ใน dashboard หรือ commit
-> โควตาฟรี: EMQX Serverless ~1M rule actions/เดือน แต่ status ทุก 2 วิ + env ทุก 5 วิ ≈ 60k/วัน ≈ 1.8M/เดือน → **เปิดเครื่องได้ราว 16 วัน/เดือน** (พอสำหรับเทส + demo; ถ้าจะเปิดทั้งเดือนต้องลดความถี่ส่ง status/env ในเฟิร์มแวร์) · Supabase 500 MB: `line.sql` ลบ status/env ที่เก่ากว่า 3 วันทุกคืน (เก็บ detect + online/offline ไว้ตลอด)
+> โควตาฟรี: EMQX Serverless ~1M rule actions/เดือน แต่ status ทุก 2 วิ + env ทุก 5 วิ ≈ 60k/วัน ≈ 1.8M/เดือน → **เปิดเครื่องได้ราว 16 วัน/เดือน** (พอสำหรับเทส + demo; ถ้าจะเปิดทั้งเดือนต้องลดความถี่ส่ง status/env ในเฟิร์มแวร์) · Supabase 500 MB ≈ 20 วัน: M5 ต้องเก็บข้อมูลดิบ จึงยังไม่ลบอะไร (มีคำสั่ง retention แบบ comment ไว้ใน `line.sql` สำหรับหลังจบโปรเจกต์)
 
 ### 5. แจ้งเตือน LINE (M6): Supabase ส่งเอง
 
@@ -392,6 +401,9 @@ typedef struct __attribute__((packed)) {
 
 - โหนดส่ง `MSG_DATA` แล้วรอ `MSG_ACK` ที่มี `seq` เดียวกัน 250 ms, ส่งซ้ำสูงสุด 3 ครั้ง
 - เกตเวย์ ACK ทุกข้อความ (รวมตัวซ้ำ) แต่ publish เฉพาะ `seq` ใหม่ของแต่ละ `node_id`
+- ถ้า `seq` ตกลงมามาก (เกิน 8) หรือกลับมาเป็น 1 = node รีบูต เกตเวย์เริ่มนับใหม่ตาม node (ไม่ทิ้งข้อมูล)
+- Store-and-forward (E4): ตอน MQTT/เน็ตหลุด ข้อความจาก node รอในบัฟเฟอร์ 300 ข้อความ (~10 นาที) แล้วส่งตอนต่อกลับได้
+  ข้อความที่รอนานเกิน 2 วิ จะมี `delay_ms` = เวลาที่รอในบัฟเฟอร์
 
 **MQTT topics (เกตเวย์ → EMQX)**
 
