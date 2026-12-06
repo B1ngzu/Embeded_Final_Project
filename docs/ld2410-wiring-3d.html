@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}</style>
+<title>วงจร LD2410C MozTrap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 3D bench (ESP32 left, breadboard centre, LM2596 + jack behind, LD2410C upright front-right facing the room) beside a numbered wiring list; connection table + pre-power checks below; stacks on phones */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --fg:#1b2420; --muted:#5d6b65; --line:#d3dbd7; --grid:#e8eeeb;
+  --accent:#1f7a6a; --ctl:#e7edea; --ctl-on:#1f7a6a; --ctl-on-fg:#ffffff;
+  --stage:#eaf0ed; --table:#dbe3df; --warn-bg:#fdf1dc; --warn-fg:#6e4300; --warn-line:#efd3a2;
+  --sans:"IBM Plex Sans Thai",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412;
+  --stage:#141a17; --table:#222b27; --warn-bg:#33270f; --warn-fg:#f1c879; --warn-line:#5a4520; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111614; --panel:#1a211e; --fg:#e4ebe7; --muted:#9aa9a2; --line:#2e3833; --grid:#222a26;
+  --accent:#4cc3ad; --ctl:#25302b; --ctl-on:#4cc3ad; --ctl-on-fg:#0d1412;
+  --stage:#141a17; --table:#222b27; --warn-bg:#33270f; --warn-fg:#f1c879; --warn-line:#5a4520; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 36px}
+.wrap{max-width:1220px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px;text-wrap:balance}
+h2{font-size:16px;font-weight:600;margin:0}
+code{font-family:var(--mono);font-size:.92em;background:var(--ctl);padding:1px 5px;border-radius:4px}
+.sub{color:var(--muted);margin:0;max-width:76ch}
+.warn{margin:0;padding:10px 14px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-line);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+#view{width:100%;height:min(64vh,580px);min-height:360px;position:relative;background:var(--stage)}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+.nogl{padding:24px;color:var(--muted)}
+.tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;max-width:280px;padding:8px 10px;background:var(--panel);color:var(--fg);
+  border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tip b{display:block;font-weight:600;font-size:14px}.tip span{display:block;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:center}
+.seg{display:inline-flex;gap:2px;background:var(--ctl);border-radius:8px;padding:2px}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--ctl);border:0;border-radius:6px;padding:8px 12px;cursor:pointer;min-height:38px}
+.seg button{background:transparent}
+button[aria-pressed="true"]{background:var(--ctl-on);color:var(--ctl-on-fg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.readout{margin:0;padding:2px 12px 10px;font-size:14px}
+.readout .chain{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.readout .chip{font-family:var(--mono);font-size:12.5px;background:var(--ctl);border-radius:5px;padding:2px 7px}
+.readout .arrow{color:var(--muted)}
+.readout .note{color:var(--muted);font-size:13px;margin-top:4px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0 12px 8px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:18px;height:4px;border-radius:2px;display:inline-block}
+.hint{color:var(--muted);font-size:13px;padding:0 12px 12px;margin:0}
+.steps{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 8px 10px}
+.steps h2{padding:0 6px 8px}
+.steps ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.step{display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px;align-items:start}
+.step input{width:20px;height:20px;margin:10px 0 0 4px;accent-color:var(--accent)}
+.sbtn{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;text-align:left;background:transparent;padding:7px 8px;border-radius:6px;width:100%}
+.sbtn:hover{background:var(--ctl)}
+.sbtn[aria-pressed="true"]{background:var(--ctl);outline:2px solid var(--accent)}
+.sbtn .n{font-family:var(--mono);font-size:12px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;margin-top:1px}
+.sbtn b{display:block;font-weight:600}.sbtn span.d{display:block;color:var(--muted);font-size:13px}
+.step.done .sbtn b{text-decoration:line-through;text-decoration-color:var(--muted)}
+.steps .note{color:var(--muted);font-size:12.5px;margin:8px 8px 0}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+@media (max-width:920px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card ul{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto;min-width:0}
+.tbl h2{padding:12px 14px 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 14px;border-top:1px solid var(--grid);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600}
+td.p{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>วงจร LD2410C MozTrap</h1>
+    <p class="sub">เรดาร์ 24 GHz ตรวจว่ามีคนอยู่ในห้อง ติดที่บอร์ด node (ย้ายจาก gateway เพราะต้องใช้ 5 V จาก LM2596) ใช้ขาว่าง OUT → 8, TX → 9, RX ← 10 ไม่ชนกับไมค์ พัดลม เซอร์โว ฮีตเตอร์ ต่อแล้วใช้ต่อได้เลย · ทดสอบด้วย <code>tests/ld2410_test</code> · ชิ้นเล็กขยายให้เห็นชัด ไม่ได้เป็นสัดส่วนจริง</p>
+  </header>
+  <p class="warn">ลำดับขาบนโมดูลจริงอาจต่างจากภาพ ให้อ่านตัวหนังสือข้างขาบนบอร์ด LD2410C · VCC ต้องเป็น 5 V จากราง 5V ห้ามใช้ขา 5Vin ของบอร์ด (ไม่มีไฟออก)</p>
+
+  <div class="grid">
+    <section class="stage" aria-label="โมเดล 3D">
+      <div id="view"><div class="tip" id="tip" hidden></div></div>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="จำลองว่ามีคนหรือไม่">
+          <button id="mNone" type="button" aria-pressed="true">ไม่มีคน</button>
+          <button id="mHere" type="button" aria-pressed="false">มีคน</button>
+        </div>
+        <button id="showAll" type="button">แสดงทุกสาย</button>
+        <button id="resetView" type="button">มุมเริ่มต้น</button>
+      </div>
+      <div class="readout" id="readout" aria-live="polite"></div>
+      <div class="legend" id="legend"></div>
+      <p class="hint">ลากเพื่อหมุน · ล้อเมาส์หรือบีบนิ้วเพื่อซูม · ชี้หรือแตะสายและชิ้นส่วนเพื่อดูว่าคืออะไร · กดขั้นตอนทางขวาเพื่อดูเฉพาะสายของขั้นนั้น</p>
+    </section>
+    <aside class="steps" aria-label="ขั้นตอนต่อสาย">
+      <h2>ต่อทีละขั้น</h2>
+      <ol id="steps"></ol>
+      <p class="note">เครื่องหมายถูกเก็บไว้ในเบราว์เซอร์นี้เครื่องเดียว</p>
+    </aside>
+  </div>
+
+  <div class="cols">
+    <section class="tbl" aria-label="ตารางต่อสาย">
+      <h2>ตารางต่อสาย</h2>
+      <table>
+        <thead><tr><th>จาก</th><th>ไป</th><th>หมายเหตุ</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>ทดสอบด้วย tests/ld2410_test</h2>
+      <ul>
+        <li>ปิด Serial Monitor ใน IDE ก่อน upload แล้วเปิดใหม่ที่ 115200</li>
+        <li>มีคนอยู่หน้าเซนเซอร์: <code>out:1</code> และเห็นระยะ <code>moving</code> / <code>still</code> เป็นเซนติเมตร</li>
+        <li>เดินออกไปให้พ้นแล้วรอ 10–20 วิ: ต้องกลายเป็น <code>out:0</code> (โมดูลหน่วงเวลาไว้ก่อนตัดเอง)</li>
+        <li><code>no UART data</code> = ไม่มีไฟ 5 V หรือ GND ไม่ร่วม · <code>UART data but no valid frame</code> = สาย TX / RX สลับกัน</li>
+        <li>เซนเซอร์มองทะลุพลาสติกได้ แต่ไม่ทะลุโลหะ และไวต่อการสั่น ติดตั้งให้ห่างจากพัดลม</li>
+        <li>node ใช้แค่ขา OUT ก็พอ ส่วนสาย UART มีไว้ดูระยะตอนหาตำแหน่งติดตั้ง · ถ้าจะให้ค่ามีคนขึ้น dashboard ต้องส่งผ่าน ESP-NOW ไป gateway (แก้ msg.h ทั้งสองฝั่ง)</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  const C = { v5: 0xd94f8a, gnd: 0x59605c, tx: 0x2f6fe0, rx: 0x7b5cd6, out: 0x1d9e75, v12: 0xd23a2e };
+  const hex = n => '#' + n.toString(16).padStart(6, '0');
+  const $ = id => document.getElementById(id);
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // ---------------------------------------------------------------- steps, legend, table (no 3D needed)
+  const STEPS = [
+    { t: 'ใช้ขาว่างของบอร์ด node', d: 'ขา 8 / 9 / 10 ไม่ชนกับไมค์ (4/5/6), DS18B20 (7), พัดลม (15/16), เซอร์โว (17), ฮีตเตอร์ (18) ไม่ต้องถอดอะไร', c: C.out, tags: ['pin8', 'pin9', 'pin10'] },
+    { t: 'ราง 5V และราง GND', d: 'LM2596 OUT+ (ตั้ง 5.0 V แล้ว) → ราง + (แถบแดง) · OUT− → ราง GND (แถบน้ำเงิน)', c: C.v5, tags: ['lm', 'w-out+', 'w-out-', 'rail5', 'rail'] },
+    { t: 'GND ร่วมกับ ESP32', d: 'ESP32 GND → ราง GND · ข้ามได้ถ้าต่อไว้แล้ว', c: C.gnd, tags: ['w-espgnd', 'pingnd', 'rail'] },
+    { t: 'ไฟเลี้ยง LD2410C', d: 'VCC → ราง 5V · GND → ราง GND · ต้อง 5 V (ขา 5Vin ของบอร์ดนี้ไม่มีไฟออก)', c: C.v5, tags: ['ld', 'w-ldv', 'w-ldg', 'rail5', 'rail'] },
+    { t: 'UART (สายไขว้)', d: 'TX ของ LD2410C → ESP32 ขา 9 · RX ของ LD2410C → ESP32 ขา 10', c: C.tx, tags: ['ld', 'w-tx', 'w-rx', 'pin9', 'pin10'] },
+    { t: 'ขา OUT', d: 'OUT ของ LD2410C → ESP32 ขา 8 · HIGH = มีคน', c: C.out, tags: ['ld', 'w-out', 'pin8'] },
+    { t: 'เสียบอะแดปเตอร์', d: 'upload ld2410_test ก่อน แล้วเสียบอะแดปเตอร์ 12V ให้ LM2596 · เปิด Serial Monitor 115200', c: C.v12, tags: ['jack', 'adapter', 'lm', 'w-in+', 'w-in-'] },
+  ];
+  const ROWS = [
+    ['LM2596 OUT+ (5.0 V)', 'ราง + (แดง) = ราง 5V', C.v5, 'ตั้งค่าไว้แล้วตอนทำเซอร์โว'],
+    ['LM2596 OUT−', 'ราง GND', C.gnd, ''],
+    ['ESP32 GND', 'ราง GND', C.gnd, 'GND ร่วม'],
+    ['LD2410C VCC', 'ราง 5V', C.v5, 'ต้อง 5 V'],
+    ['LD2410C GND', 'ราง GND', C.gnd, ''],
+    ['LD2410C TX', 'ESP32 ขา 9', C.tx, 'ESP32 รับ (RX)'],
+    ['LD2410C RX', 'ESP32 ขา 10', C.rx, 'ESP32 ส่ง (TX)'],
+    ['LD2410C OUT', 'ESP32 ขา 8', C.out, 'HIGH = มีคน'],
+  ];
+  const LEGEND = [['5 V', C.v5], ['GND', C.gnd], ['LD TX → ขา 9', C.tx], ['ขา 10 → LD RX', C.rx], ['OUT → ขา 8', C.out], ['12 V', C.v12]];
+
+  const rowsEl = $('rows');
+  ROWS.forEach(([a, b, c, n]) => {
+    const tr = el('tr'); const td1 = el('td', 'p'); const sw = el('i', 'sw'); sw.style.background = hex(c);
+    td1.append(sw, document.createTextNode(a)); tr.append(td1, el('td', 'p', b), el('td', null, n)); rowsEl.append(tr);
+  });
+  const legEl = $('legend');
+  LEGEND.forEach(([t, c]) => { const s = el('span'); const i = el('i'); i.style.background = hex(c); s.append(i, document.createTextNode(t)); legEl.append(s); });
+
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem('moztrap-ld2410-steps') || '{}') || {}; } catch (e) { done = {}; }
+  const saveDone = () => { try { localStorage.setItem('moztrap-ld2410-steps', JSON.stringify(done)); } catch (e) {} };
+  const stepBtns = [];
+  let activeStep = -1;
+  let onHighlight = () => {};
+  STEPS.forEach((s, i) => {
+    const li = el('li', 'step'); if (done[i]) li.classList.add('done');
+    const cb = el('input'); cb.type = 'checkbox'; cb.id = 'step-done-' + i; cb.checked = !!done[i];
+    cb.setAttribute('aria-label', 'ต่อขั้น ' + (i + 1) + ' แล้ว');
+    cb.addEventListener('change', () => { done[i] = cb.checked; li.classList.toggle('done', cb.checked); saveDone(); });
+    const b = el('button', 'sbtn'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    const n = el('span', 'n', String(i + 1)); n.style.background = hex(s.c);
+    const tx = el('span'); tx.append(el('b', null, s.t), el('span', 'd', s.d));
+    b.append(n, tx);
+    b.addEventListener('click', () => selectStep(activeStep === i ? -1 : i));
+    li.append(cb, b); $('steps').append(li); stepBtns.push(b);
+  });
+  function selectStep(i) {
+    activeStep = i;
+    stepBtns.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    onHighlight(i < 0 ? null : STEPS[i].tags);
+  }
+  $('showAll').addEventListener('click', () => selectStep(-1));
+
+  let mode = 'none';
+  const READ = {
+    none: { chain: ['ไม่มีเป้าในระยะ', 'OUT = LOW', 'ขา 8 = 0'], note: 'Serial: out:0  none  moving   0 cm (e   0)  still   0 cm (e   0) · หลังคนออกไป โมดูลหน่วงประมาณ 10 วิก่อนกลับเป็น 0' },
+    here: { chain: ['เจอคนในระยะ', 'OUT = HIGH', 'ขา 8 = 1', 'UART ส่งระยะ + พลังงาน'], note: 'Serial: out:1  moving+still  moving 180 cm (e  52)  still 175 cm (e  38) · คนนั่งนิ่งก็ยังจับได้จากการหายใจ (still)' },
+  };
+  function renderReadout() {
+    const r = READ[mode], box = $('readout'); box.textContent = '';
+    const ch = el('span', 'chain');
+    r.chain.forEach((t, i) => { if (i) ch.append(el('span', 'arrow', '→')); ch.append(el('span', 'chip', t)); });
+    box.append(ch, el('span', 'note', r.note));
+    $('mNone').setAttribute('aria-pressed', String(mode === 'none'));
+    $('mHere').setAttribute('aria-pressed', String(mode === 'here'));
+  }
+  $('mNone').addEventListener('click', () => { mode = 'none'; renderReadout(); });
+  $('mHere').addEventListener('click', () => { mode = 'here'; renderReadout(); });
+  renderReadout();
+
+  // ---------------------------------------------------------------- 3D
+  const view = $('view'), tip = $('tip');
+  if (typeof THREE === 'undefined' || !THREE.OrbitControls) { view.append(el('p', 'nogl', 'โหลดตัวแสดงผล 3D ไม่ได้ ใช้ขั้นตอนและตารางต่อสายแทน')); return; }
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { view.append(el('p', 'nogl', 'เบราว์เซอร์นี้แสดง 3D (WebGL) ไม่ได้ ใช้ขั้นตอนและตารางต่อสายแทน')); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  view.prepend(renderer.domElement);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const fontsReady = Promise.race([
+    document.fonts && document.fonts.load ? document.fonts.load('600 48px "IBM Plex Sans Thai"').catch(() => {}) : Promise.resolve(),
+    new Promise(r => setTimeout(r, 1500)),
+  ]);
+  fontsReady.then(build);
+
+  function build() {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 8; controls.maxDistance = 120;
+    const TARGET = new THREE.Vector3(-2, 0, -2);
+    function homeView() {
+      const a = camera.aspect || 1.6, k = a < 1.35 ? Math.min(1.9, 1.35 / a) : 1;
+      camera.position.set(-2, 40 * k, 42 * k); controls.target.copy(TARGET); controls.update();
+    }
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x5a6360, 0.85));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(12, 40, 24); scene.add(sun);
+
+    const items = [];
+    function reg(obj, tags, name, info) {
+      obj.traverse(o => {
+        if (!(o.isMesh || o.isSprite)) return;
+        o.material = o.material.clone(); o.material.transparent = true;
+        o.userData = { tags: tags || [], name: name || '', info: info || '' };
+        items.push(o);
+      });
+      scene.add(obj); return obj;
+    }
+    const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: o.r != null ? o.r : 0.65, metalness: o.m || 0 });
+    function box(w, h, d, color, x, y, z, o) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, o)); m.position.set(x, y, z); return m; }
+    function cyl(r, h, color, x, y, z, o) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat(color, o)); m.position.set(x, y, z); return m; }
+    function group(...ch) { const g = new THREE.Group(); ch.forEach(c => g.add(c)); return g; }
+    function labelCanvas(text, o) {
+      const fs = 48, pad = 16, c = document.createElement('canvas'), x = c.getContext('2d');
+      const font = '600 ' + fs + 'px "IBM Plex Sans Thai","IBM Plex Mono",system-ui,sans-serif';
+      x.font = font; const w = Math.ceil(x.measureText(text).width) + pad * 2, hh = Math.round(fs + pad * 1.3);
+      c.width = w; c.height = hh; x.font = font;
+      if (o.bg) {
+        const r = hh * 0.3; x.beginPath(); x.moveTo(r, 0); x.arcTo(w, 0, w, hh, r); x.arcTo(w, hh, 0, hh, r); x.arcTo(0, hh, 0, 0, r); x.arcTo(0, 0, w, 0, r); x.closePath();
+        x.fillStyle = o.bg; x.fill();
+      }
+      x.fillStyle = o.fg || '#17201c'; x.textBaseline = 'middle'; x.fillText(text, pad, hh / 2 + 2);
+      return c;
+    }
+    function label(text, o = {}) {
+      const c = labelCanvas(text, Object.assign({ bg: 'rgba(255,255,255,0.94)' }, o));
+      const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+      const h = o.h || 1; s.scale.set(h * c.width / c.height, h, 1); s.renderOrder = 5; s.raycast = () => {};
+      return s;
+    }
+    function tag(text, x, y, z, o, tags) { const s = label(text, o); s.position.set(x, y, z); reg(s, tags || ['base']); return s; }
+    function tube(pts, color, r) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal');
+      return new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(48, pts.length * 24), r || 0.17, 8, false), mat(color, { r: 0.45 }));
+    }
+    function hop(a, b, h) {
+      const m = [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + h, (a[2] + b[2]) / 2];
+      return [a, [a[0], a[1] + h * 0.55, a[2]], m, [b[0], b[1] + h * 0.55, b[2]], b];
+    }
+    function dot(p, color) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), mat(color)); s.position.set(p[0], p[1], p[2]); return s; }
+    function wire(pts, color, tags, name, info) { reg(group(tube(pts, color), dot(pts[0], color), dot(pts[pts.length - 1], color)), tags, name, info); }
+    const pill = (c, dark) => ({ h: 0.8, bg: hex(c), fg: dark ? '#2a1700' : '#ffffff' });
+
+    const tableMesh = box(110, 0.2, 60, 0xdbe3df, 0, -0.1, -2); scene.add(tableMesh);
+
+    // ---- ESP32-S3 (node board). J1 = front header, pin 1 (3V3) at the module end, 21-22 (5Vin, GND) at the USB end.
+    reg(group(
+      box(13, 0.25, 5, 0x1e2326, -20, 0.5, 2),
+      box(3.6, 0.55, 3.2, 0xbfc5c9, -15.8, 0.9, 2, { m: 0.6, r: 0.35 }),
+      box(1.5, 0.3, 3.2, 0x2b3036, -13.9, 0.78, 2),
+      box(1.3, 0.7, 1.5, 0xb8bcbf, -26.4, 0.95, 2, { m: 0.6, r: 0.3 })
+    ), ['base', 'esp'], 'ESP32-S3 (บอร์ด node)', 'ใช้ไฟจาก USB ช่อง COM · ดูเลขที่พิมพ์ข้างขาบนบอร์ดแทนการนับ');
+    const J1z = 4.15, pinX = k => -14.3 - (k - 1) * 0.55;
+    const hdr = new THREE.Group();
+    for (let k = 1; k <= 22; k++) { hdr.add(box(0.36, 0.5, 0.36, 0x111111, pinX(k), 0.85, J1z)); hdr.add(box(0.36, 0.5, 0.36, 0x111111, pinX(k), 0.85, -0.15)); }
+    reg(hdr, ['base', 'esp'], 'หัวต่อของบอร์ด', 'แถวหน้า: 3V3, 3V3, RST, 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, 5Vin, GND');
+    const PIN = {};
+    function usedPin(k, text, color, t, info, lx, ly, dark) {
+      const x = pinX(k); PIN[k] = [x, 1.5, J1z];
+      reg(group(box(0.16, 0.55, 0.16, 0xd4a640, x, 1.3, J1z, { m: 0.7, r: 0.3 }), cyl(0.42, 0.08, color, x, 1.12, J1z)), [t], text, info);
+      tag(text, lx, ly, 6.2, { h: 0.85, bg: hex(color), fg: dark ? '#2a1700' : '#ffffff' }, [t]);
+    }
+    usedPin(16, '10 → LD RX', C.rx, 'pin10', 'ESP32 ส่งคำสั่งตั้งค่าให้เรดาร์ (UART1 TX) · ld2410_test ยังไม่ได้ส่งอะไร แต่ต่อไว้เผื่อปรับค่าเรดาร์', -25.0, 2.6);
+    usedPin(15, '9 ← LD TX', C.tx, 'pin9', 'ESP32 รับเฟรมรายงานระยะจากเรดาร์ (UART1 RX, 256000 baud)', -22.0, 3.9);
+    usedPin(12, '8 ← OUT', C.out, 'pin8', 'HIGH = มีคน · ขาเดียวที่ node ต้องใช้จริง', -18.8, 2.6);
+    usedPin(22, 'GND', C.gnd, 'pingnd', 'GND ของบอร์ด ต่อรวมกับราง GND', -27.0, 5.3);
+    tag('ESP32-S3 · บอร์ด node', -20.5, 2.0, 0.6, { h: 0.95 }, ['base', 'esp']);
+
+    // ---- breadboard: x -9.5..5.5, z -2.9..5.6. GND rail z = -2.2 (blue), + rail z = -1.65 (red) = 5 V
+    reg(group(box(15, 0.9, 8.5, 0xf2f0ea, -2, 0.45, 1.35)), ['base', 'bb'], 'บอร์ดทดลอง', 'รางยาวด้านหลังต่อถึงกันตลอดแนว · ราง + ใช้เป็น 5 V จาก LM2596 · ราง − เป็น GND');
+    const HX = n => -9.1 + n * 0.55;
+    const holes = []; for (let n = 0; n <= 26; n++) { holes.push([HX(n), -2.2], [HX(n), -1.65]); for (let r = 0; r < 5; r++) holes.push([HX(n), -0.6 + r * 0.55], [HX(n), 2.8 + r * 0.55]); }
+    const hm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.04, 0.2), mat(0x8f8c84), holes.length);
+    const mtx = new THREE.Matrix4(); holes.forEach(([x, z], i) => { mtx.makeTranslation(x, 0.91, z); hm.setMatrixAt(i, mtx); });
+    reg(hm, ['base', 'bb']);
+    reg(box(14.4, 0.03, 0.12, 0x2f6fe0, -2, 0.92, -2.6), ['rail', 'base'], 'ราง GND (แถบน้ำเงิน)', 'GND ทุกตัวรวมที่นี่: ESP32, LM2596 OUT−, LD2410C');
+    reg(box(14.4, 0.03, 0.12, 0xd23a2e, -2, 0.92, -1.25), ['rail5', 'base'], 'ราง 5V (แถบแดง)', '5.0 V จาก LM2596 OUT+ · เลี้ยง LD2410C (และเซอร์โวถ้าต่อไว้)');
+    tag('ราง 5V', -10.6, 1.5, -1.0, pill(C.v5), ['rail5', 'base']);
+    tag('ราง GND', -10.6, 1.5, -2.9, { h: 0.8, bg: hex(0x2f6fe0), fg: '#fff' }, ['rail', 'base']);
+    const railG = x => [x, 0.95, -2.2], rail5 = x => [x, 0.95, -1.65];
+
+    // ---- LM2596 (OUT side faces the breadboard) + DC jack + adapter
+    const LMx = 11, inP = [10.3, 1.0, -6.9], inM = [11.7, 1.0, -6.9], outP = [10.3, 1.0, -1.5], outM = [11.7, 1.0, -1.5];
+    reg(group(
+      box(3.2, 0.2, 6, 0x1f5fa8, LMx, 0.4, -4.2),
+      cyl(0.9, 0.9, 0x2a2a2a, LMx - 0.4, 0.95, -4.6),
+      box(0.9, 0.9, 1.8, 0x2b6fd1, LMx + 1.0, 0.95, -3.2), cyl(0.18, 0.3, 0xd4a640, LMx + 1.0, 1.65, -3.2, { m: 0.6 }),
+      box(0.4, 0.12, 0.4, 0xd4a640, inP[0], 0.55, inP[2], { m: 0.6 }), box(0.4, 0.12, 0.4, 0xd4a640, inM[0], 0.55, inM[2], { m: 0.6 }),
+      box(0.4, 0.12, 0.4, 0xd4a640, outP[0], 0.55, outP[2], { m: 0.6 }), box(0.4, 0.12, 0.4, 0xd4a640, outM[0], 0.55, outM[2], { m: 0.6 })
+    ), ['lm'], 'LM2596 (12 V → 5 V)', 'ตั้งไว้ 5.0 V แล้วตอนทำเซอร์โว · อย่าหมุนสกรูทองอีก');
+    tag('OUT+', outP[0] - 0.6, 2.1, outP[2] + 0.4, pill(C.v5), ['lm']);
+    tag('OUT−', outM[0] + 0.7, 2.9, outM[2] + 0.4, pill(C.gnd), ['lm']);
+    tag('LM2596 · 5.0 V', LMx + 3.6, 2.4, -4.2, { h: 0.85 }, ['lm']);
+    const jackRed = [10.4, 0.7, -9.6], jackBlk = [11.6, 0.7, -9.6];
+    const jb = cyl(0.75, 2.6, 0x1b1d1e, 11, 0.75, -12.4); jb.rotation.x = Math.PI / 2;
+    reg(group(jb), ['jack'], 'แจ็ค DC ตัวเมีย (มีสาย)', 'สายแดง = +12 V → IN+ · สายดำ = GND → IN−');
+    const plug = cyl(0.45, 1.2, 0xc2c6c9, 11, 0.7, -14.4, { m: 0.6, r: 0.3 }); plug.rotation.x = Math.PI / 2;
+    reg(group(plug, tube([[11, 0.7, -15], [12.6, 0.45, -16.8], [17, 0.55, -17], [19.9, 1.2, -15]], 0x111111, 0.26), box(5, 3, 6.4, 0x1c1e1f, 22.4, 1.5, -14.3)),
+      ['adapter'], 'อะแดปเตอร์ 12V 2A', 'เสียบเป็นอย่างสุดท้าย');
+    tag('อะแดปเตอร์ 12V 2A', 22.4, 4.0, -14.3, { h: 0.9 }, ['adapter']);
+
+    // ---- LD2410C standing upright, antenna face toward +x (the room); 5 header pins along the bottom edge
+    const LX = 9, LY = 2.4, LZ = 6.2;
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0x3a1010, emissive: 0x000000 });
+    const ldLed = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.25, 0.35), ledMat); ldLed.position.set(LX + 0.12, LY + 0.9, LZ - 0.8);
+    const ld = group(
+      box(0.15, 2.4, 3.3, 0x1f4fa0, LX, LY, LZ),
+      box(0.04, 1.2, 0.6, 0xd4a640, LX + 0.1, LY + 0.3, LZ - 0.6, { m: 0.6, r: 0.3 }),
+      box(0.04, 1.2, 0.6, 0xd4a640, LX + 0.1, LY + 0.3, LZ + 0.6, { m: 0.6, r: 0.3 }),
+      box(0.3, 0.25, 3.0, 0x111111, LX, LY - 1.32, LZ),
+      ldLed
+    );
+    const LDP = {}, names = ['VCC', 'GND', 'TX', 'RX', 'OUT'];
+    names.forEach((nm, i) => { const z = LZ - 1.2 + i * 0.6; LDP[nm] = [LX, LY - 1.95, z]; ld.add(box(0.12, 0.6, 0.12, 0xd4a640, LX, LY - 1.6, z, { m: 0.7, r: 0.3 })); });
+    reg(ld, ['ld'], 'LD2410C (HLK)', 'ด้านที่มีแผ่นทองคือเสาอากาศ หันเข้าหาห้อง · มองทะลุพลาสติกได้ ไม่ทะลุโลหะ · ขาเป็นตัวผู้ ใช้สาย jumper ตัวเมีย');
+    const pinCol = { VCC: C.v5, GND: C.gnd, TX: C.tx, RX: C.rx, OUT: C.out };
+    names.forEach((nm, i) => tag(nm, LX - 1.3, 0.6 + (i % 2) * 0.9, LZ - 1.2 + i * 0.6, { h: 0.6, bg: hex(pinCol[nm]), fg: nm === 'OUT' || nm === 'GND' || nm === 'TX' || nm === 'RX' ? '#ffffff' : '#ffffff' }, ['ld']));
+    tag('LD2410C', LX, LY + 2.0, LZ, { h: 0.9 }, ['ld']);
+
+    // ---- radar field and a person (shown when "มีคน")
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0x1d9e75, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(7, 16, 32, 1, true), coneMat);
+    cone.rotation.z = Math.PI / 2; cone.position.set(LX + 8.1, LY, LZ); scene.add(cone);
+    const skin = new THREE.MeshStandardMaterial({ color: 0x8a6f5a, roughness: 0.8, transparent: true, opacity: 0 });
+    const person = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 5, 20), skin); body.position.y = 2.5; person.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 16), skin); head.position.y = 5.9; person.add(head);
+    person.position.set(LX + 13, 0, LZ); scene.add(person);
+    const personTag = label('คน · ~1.8 m', { h: 0.8 }); personTag.position.set(LX + 13, 8.0, LZ); scene.add(personTag);
+
+    // ---- wires
+    wire(hop(outP, rail5(HX(25)), 1.4), C.v5, ['w-out+'], 'LM2596 OUT+ → ราง 5V', '');
+    wire(hop(outM, railG(HX(26)), 2.2), C.gnd, ['w-out-'], 'LM2596 OUT− → ราง GND', '');
+    wire(hop(jackRed, inP, 1.2), C.v12, ['w-in+'], 'แจ็ค สายแดง → IN+', 'ต่ออยู่แล้วจากตอนทำเซอร์โว');
+    wire(hop(jackBlk, inM, 1.6), C.gnd, ['w-in-'], 'แจ็ค สายดำ → IN−', 'ต่ออยู่แล้วจากตอนทำเซอร์โว');
+    wire(hop(PIN[22], railG(HX(1)), 3.5), C.gnd, ['w-espgnd'], 'ESP32 GND → ราง GND', '');
+    wire([LDP.VCC, [LX, 0.6, LDP.VCC[2] - 0.6], [6.5, 1.4, 2], rail5(HX(21))], C.v5, ['w-ldv'], 'LD2410C VCC → ราง 5V', 'ต้องเป็น 5 V · ถ้าใช้ 3.3 V โมดูลอาจทำงานไม่นิ่ง');
+    wire([LDP.GND, [LX - 0.4, 0.6, LDP.GND[2] - 0.6], [6.0, 1.6, 1.6], railG(HX(22))], C.gnd, ['w-ldg'], 'LD2410C GND → ราง GND', '');
+    wire(hop(LDP.TX, PIN[15], 5.6), C.tx, ['w-tx'], 'LD2410C TX → ESP32 ขา 9', 'สายไขว้: ฝั่งที่ส่ง (TX) ต่อเข้าฝั่งที่รับ (RX ของ ESP32 = ขา 9)');
+    wire(hop(LDP.RX, PIN[16], 6.6), C.rx, ['w-rx'], 'LD2410C RX ← ESP32 ขา 10', 'ESP32 ส่ง (TX = ขา 10) ต่อเข้าฝั่งที่รับของเรดาร์');
+    wire(hop(LDP.OUT, PIN[12], 4.6), C.out, ['w-out'], 'LD2410C OUT → ESP32 ขา 8', 'HIGH = มีคน · ระดับ 3.3 V ต่อ ESP32 ตรงได้');
+
+    // ---- highlight a step
+    let active = null;
+    function applyDim() {
+      for (const o of items) {
+        const t = o.userData.tags; let op = 1;
+        if (active) op = t.some(x => active.includes(x)) ? 1 : (t.includes('base') ? 0.42 : 0.1);
+        o.material.opacity = op; o.material.depthWrite = op > 0.9;
+      }
+    }
+    onHighlight = tags => { active = tags; applyDim(); tip.hidden = true; };
+    if (activeStep >= 0) onHighlight(STEPS[activeStep].tags);
+
+    // ---- theme
+    function applyTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      const st = cs.getPropertyValue('--stage').trim(), tb = cs.getPropertyValue('--table').trim();
+      if (st) scene.background = new THREE.Color(st);
+      if (tb) tableMesh.material.color.set(tb);
+    }
+    applyTheme();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+    new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // ---- size
+    let first = true;
+    function resize() {
+      const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      if (first) { first = false; homeView(); }
+    }
+    new ResizeObserver(resize).observe(view); resize();
+    $('resetView').addEventListener('click', homeView);
+
+    // ---- tooltip
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    function pick(cx, cy) {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hits = ray.intersectObjects(items.filter(o => o.isMesh && o.material.opacity > 0.3), false);
+      const hit = hits.find(x => x.object.userData.name);
+      if (!hit) { tip.hidden = true; renderer.domElement.style.cursor = ''; return; }
+      const u = hit.object.userData; tip.textContent = '';
+      tip.append(el('b', null, u.name)); if (u.info) tip.append(el('span', null, u.info));
+      tip.hidden = false; renderer.domElement.style.cursor = 'help';
+      const vw = view.clientWidth, vh = view.clientHeight, tw = tip.offsetWidth, th = tip.offsetHeight;
+      let x = cx - r.left + 14, y = cy - r.top + 14;
+      if (x + tw > vw - 8) x = Math.max(8, cx - r.left - tw - 14);
+      if (y + th > vh - 8) y = Math.max(8, cy - r.top - th - 14);
+      tip.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    }
+    let down = null;
+    renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) pick(e.clientX, e.clientY); });
+    renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') tip.hidden = true; });
+    renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) pick(e.clientX, e.clientY); down = null; });
+    renderer.domElement.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+    // ---- loop: person fades in, radar field and the OUT LED light up when someone is there
+    let p = 0, last = performance.now();
+    const ledOn = new THREE.Color(0x2bd16b), off = new THREE.Color(0x000000);
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const target = mode === 'here' ? 1 : 0;
+      p = reduce ? target : p + (target - p) * Math.min(1, dt * 3);
+      skin.opacity = p; person.visible = p > 0.02; personTag.visible = p > 0.5;
+      coneMat.opacity = 0.05 + 0.13 * p;
+      ldLed.material.emissive.copy(off).lerp(ledOn, p);
+      controls.update(); renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+})();
+</script>

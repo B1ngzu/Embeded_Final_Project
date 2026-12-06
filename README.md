@@ -40,6 +40,7 @@ flowchart LR
     MIC --> TX
     DS --> TX
     AI1 --> TX
+    LD["LD2410C<br/>OUT → interrupt"] --> TX
   end
 
   subgraph GW["Gateway · ESP32-S3"]
@@ -47,7 +48,6 @@ flowchart LR
     ACK --> PQ[["pubQueue"]]
     SCD["SCD40<br/>I2C 0x62"] --> ENV["publishEnv()<br/>every 5 s"]
     BH["BH1750<br/>I2C 0x23"] --> ENV
-    LD["LD2410C<br/>UART + OUT"] --> ENV
     PQ --> PUB["loop(): MQTT publish<br/>PubSubClient + TLS"]
     ENV --> PUB
     BUF[("Flash buffer<br/>(planned)")]
@@ -99,7 +99,7 @@ sequenceDiagram
   end
 
   loop ทุก 5 s
-    G->>G: อ่าน SCD40, BH1750, LD2410C OUT
+    G->>G: อ่าน SCD40, BH1750
     G->>B: PUBLISH moztrap/gateway/env (JSON)
     B->>D: moztrap/gateway/env
   end
@@ -126,9 +126,9 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | โหนด | INMP441 | ฟังเสียงกระพือปีกยุง | I2S |
 | โหนด | DS18B20 (probe) | วัดอุณหภูมิฟิล์มความร้อน | 1-Wire |
+| โหนด | LD2410C | ตรวจว่ามีคนอยู่ในห้อง (mmWave 24 GHz) · ย้ายจากเกตเวย์ 6 ธ.ค. เพราะต้องใช้ 5V จาก LM2596 ฝั่งโหนด | OUT (+ UART ไว้ดูระยะ) |
 | เกตเวย์ | SCD40 | CO₂ อุณหภูมิ ความชื้นของห้อง | I2C (0x62) |
 | เกตเวย์ | BH1750 | ความเข้มแสง | I2C (0x23) |
-| เกตเวย์ | LD2410C | ตรวจว่ามีคนอยู่ในห้อง (mmWave 24 GHz) | UART + OUT |
 
 ### ตัวขับ
 
@@ -165,11 +165,11 @@ flowchart LR
   R5 --> ESPN["ESP32 โหนด ขา 5V"]
   R5 --> SV["MG996R (+)"]
   R5 --> CAP["10000 µF"]
+  R5 --> LDV["LD2410C VCC (5V)"]
   ESPN --> R33(("3V3 ของโหนด"))
   R33 --> MICV["INMP441 VDD"]
   R33 --> DSV["DS18B20 +"]
   USB["USB 5V"] --> ESPG["ESP32 เกตเวย์"]
-  ESPG --> LDV["LD2410C VCC (5V)"]
   ESPG --> I2CV["SCD40 / BH1750 VCC (3V3)"]
 ```
 
@@ -180,6 +180,7 @@ flowchart LR
   subgraph N["ESP32-S3 โหนด"]
     G4[GPIO4]; G5[GPIO5]; G6[GPIO6]; G7[GPIO7]
     G15[GPIO15]; G16[GPIO16]; G17[GPIO17]; G18[GPIO18]
+    G8[GPIO8]; G9[GPIO9]; G10[GPIO10]
   end
   G4 -- SCK --> MIC[INMP441]
   G5 -- WS --> MIC
@@ -189,17 +190,17 @@ flowchart LR
   FAN -- "TACH (4.7k pull-up)" --> G16
   G17 -- "PWM 50 Hz" --> SV[MG996R]
   G18 -- "Gate (4.7k pull-down)" --> Q[IRLZ44N]
+  LD[LD2410C] -- "OUT (HIGH = มีคน)" --> G8
+  LD -- "UART TX 256000" --> G9
+  G10 -- "UART RX" --> LD
 
   subgraph G["ESP32-S3 เกตเวย์"]
-    H15[GPIO15 SDA]; H16[GPIO16 SCL]; H17[GPIO17 TX]; H18[GPIO18 RX]; H8[GPIO8]
+    H15[GPIO15 SDA]; H16[GPIO16 SCL]
   end
   H15 <-->|I2C| SCD[SCD40 0x62]
   H16 --> SCD
   H15 <-->|I2C| BH[BH1750 0x23]
   H16 --> BH
-  H17 -- "UART 256000" --> LD[LD2410C]
-  LD -- "UART" --> H18
-  LD -- "OUT (HIGH = มีคน)" --> H8
 ```
 
 ### การต่อขา
@@ -218,6 +219,9 @@ flowchart LR
 | GPIO16 | พัดลม ขา 3 (TACH) | 4.7 kΩ pull-up ไป 3V3, interrupt |
 | GPIO17 | MG996R signal | ไฟเลี้ยงเซอร์โว 5V จาก LM2596 |
 | GPIO18 | IRLZ44N Gate | 4.7 kΩ จาก Gate ลง GND |
+| GPIO8 | LD2410C OUT | HIGH = มีคน, interrupt · VCC ของ LD2410C จากราง 5V (LM2596) ห้ามใช้ 3V3 |
+| GPIO9 | LD2410C TX | UART1 RX 256000 · ใช้กับ `tests/ld2410_test` ดูระยะ |
+| GPIO10 | LD2410C RX | UART1 TX |
 
 **เกตเวย์**
 
@@ -225,9 +229,6 @@ flowchart LR
 | --- | --- | --- |
 | GPIO15 | SDA (SCD40, BH1750) | `Wire.begin(15, 16)` |
 | GPIO16 | SCL (SCD40, BH1750) | |
-| GPIO17 | LD2410C RX | UART1 TX, 256000 baud |
-| GPIO18 | LD2410C TX | UART1 RX |
-| GPIO8 | LD2410C OUT | HIGH = มีคน, interrupt |
 
 > ก่อนจ่ายไฟครั้งแรก: ตั้ง LM2596 ให้ออก 5.0V ก่อนต่อโหลด, GND ทุกจุดต้องต่อรวมกัน, อย่าจ่ายไฟ USB กับขา 5V พร้อมกัน
 
@@ -237,8 +238,8 @@ flowchart LR
 
 ```
 .
-├── node/              # เฟิร์มแวร์โหนด: ESP-NOW + ACK/retry, DS18B20, INMP441 (→ TinyML, actuator)
-├── gateway/           # เฟิร์มแวร์เกตเวย์: ackTask, dedup, MQTT/TLS + LWT, SCD40/BH1750/LD2410C
+├── node/              # เฟิร์มแวร์โหนด: ESP-NOW + ACK/retry, DS18B20, INMP441, LD2410C (→ TinyML, actuator)
+├── gateway/           # เฟิร์มแวร์เกตเวย์: ackTask, dedup, MQTT/TLS + LWT, SCD40/BH1750 (LD2410C ย้ายไปโหนดแล้ว)
 │   └── emqxsl-ca.crt  # root CA ของ EMQX (DigiCert Global Root G2)
 ├── dashboard/         # index.html: MQTT over WSS + Chart.js
 ├── ai/
@@ -313,6 +314,7 @@ typedef struct __attribute__((packed)) {
   float    temp_c;      // DS18B20 (NaN ถ้าไม่มี probe)
   float    confidence;  // ความมั่นใจของ AI ตอน EV_DETECT
   float    sound_dbfs;  // ระดับเสียง RMS จาก INMP441
+  uint8_t  presence;    // LD2410C บนโหนด: 1 = มีคน, 0 = ไม่มี
 } Msg;
 ```
 
@@ -323,9 +325,9 @@ typedef struct __attribute__((packed)) {
 
 | Topic | ตัวอย่าง payload |
 | --- | --- |
-| `moztrap/<node_id>/status` | `{"node_id":"trap-01","seq":62,"temp_c":28.4,"sound_dbfs":-36.9,"event":"telemetry","rx_ms":227178}` |
-| `moztrap/<node_id>/event` | `{"node_id":"trap-01","seq":63,"temp_c":28.4,"sound_dbfs":-18.2,"event":"detect","confidence":0.91,"rx_ms":229180}` |
-| `moztrap/gateway/env` | `{"co2_ppm":812,"temp_c":27.9,"rh":61.5,"lux":143,"presence":1,"ms":231180}` |
+| `moztrap/<node_id>/status` | `{"node_id":"trap-01","seq":62,"temp_c":28.4,"sound_dbfs":-36.9,"presence":1,"event":"telemetry","rx_ms":227178}` |
+| `moztrap/<node_id>/event` | `{"node_id":"trap-01","seq":63,"temp_c":28.4,"sound_dbfs":-18.2,"presence":1,"event":"detect","confidence":0.91,"rx_ms":229180}` |
+| `moztrap/gateway/env` | `{"co2_ppm":812,"temp_c":27.9,"rh":61.5,"lux":143,"ms":231180}` |
 | `moztrap/gateway/online` | `1` / `0` (retained, `0` มาจาก LWT ตอนเกตเวย์หลุด) |
 | `moztrap/<node_id>/cmd` | คำสั่งเปิดปิดตัวล่อ (planned) |
 
@@ -338,7 +340,7 @@ typedef struct __attribute__((packed)) {
 | ข้อ | สิ่งที่ทำ |
 | --- | --- |
 | E1 RTOS multitasking | เกตเวย์: ESP-NOW callback → `rxQueue` → `ackTask` (priority 5) → `pubQueue` → `loop()` publish ทำให้ ACK ไม่ต้องรอ TLS · โหนด (planned): task รับเสียง (I2S DMA), inference, ควบคุมตัวขับ |
-| E2 Interrupt-driven I/O | นับรอบพัดลมจาก TACH และอ่าน OUT ของ LD2410C ด้วย interrupt |
+| E2 Interrupt-driven I/O | โหนด: นับรอบพัดลมจาก TACH และรับการเปลี่ยนสถานะ OUT ของ LD2410C ด้วย interrupt |
 | E4 Reliable communication | ESP-NOW พร้อม `seq` + ACK + retry 3×250 ms, dedup ที่เกตเวย์, โหนดหา channel ใหม่เองเมื่อหลุด, MQTT reconnect แบบ non-blocking + LWT · (planned) พักข้อมูลลง flash ตอนออฟไลน์ |
 | E5 Security | MQTT over TLS ตรวจ certificate ด้วย root CA, username/password, ความลับอยู่ใน `secrets.h` / `.env` ที่ไม่ commit |
 | E7 On-device AI | โมเดลตรวจจับเสียงยุงรันบน ESP32-S3 |
