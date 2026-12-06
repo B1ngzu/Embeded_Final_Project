@@ -11,11 +11,17 @@ function trackSeq(seq,src){
   tile('t-seq',seq,0,'received '+got);
 }
 
+// The node numbers telemetry (/status) and detections (/event) with ONE seq counter,
+// so both topics must go through trackSeq or every detection shows up as a lost packet.
+const seqOf=d=>isNum(d.seq)&&Number.isInteger(d.seq)&&d.seq>=0&&d.seq<=4294967295?d.seq:null;
+
 /* ---------- handlers ---------- */
 let lockedNode=null;   // topic segment of the first node seen; other nodes are only logged
 function onStatus(node,d){
   const nid=str(d.node_id,32)||node;
-  const seq=isNum(d.seq)&&Number.isInteger(d.seq)&&d.seq>=0&&d.seq<=4294967295?d.seq:null;
+  const seq=seqOf(d);
+  // FFT widgets are hidden (CSS) until the node actually sends FFT fields
+  if(has(d,'peak_hz')||has(d,'mosq_ratio')||has(d,'bands'))document.body.classList.add('has-fft');
   const snd=num(d.sound_dbfs,-160,20);
   const temp=num(d.temp_c,-40,125);
   const peak=num(d.peak_hz,0,24000);
@@ -64,6 +70,7 @@ function onStatus(node,d){
 function onEvent(node,d){
   const ev=str(d.event,40);
   if(lockedNode!==null&&node!==lockedNode){log(node,'ev','(other node, not shown) '+(ev==='detect'?'Mosquito detected':'event '+(ev||'unknown')));return;}
+  trackSeq(seqOf(d),node);
   if(ev==='detect'){
     const c=num(d.confidence,0,1);
     det++;tile('t-det',det,0,'last '+timeStr(new Date())+(c!==null?' · '+Math.round(c*100)+'%':''));

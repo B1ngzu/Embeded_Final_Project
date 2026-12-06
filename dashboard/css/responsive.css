@@ -53,3 +53,13 @@
   td.m{grid-column:1/-1}
   tr.none{display:block} tr.none td{padding:24px 0!important}
 }
+
+/* FFT widgets (peak Hz, mosquito band, spectrum, gauge) stay hidden until a status message
+   carries peak_hz / mosq_ratio / bands; handlers.js adds body.has-fft then. Keep at the end. */
+body:not(.has-fft) .fft{display:none}
+body:not(.has-fft) .tiles.node{grid-template-columns:repeat(5,minmax(0,1fr))}
+body:not(.has-fft) .row.charts{grid-template-columns:minmax(0,1fr)}
+@media (max-width:1360px){body:not(.has-fft) .tiles.node{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){body:not(.has-fft) .tiles.node{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1050px){.row.hist{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){.tiles.hist{grid-template-columns:repeat(2,minmax(0,1fr))}}

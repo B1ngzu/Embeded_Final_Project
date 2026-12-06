@@ -114,3 +114,7 @@ tr.new{animation:rowin 1.2s ease}
 /* ---------- toast ---------- */
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,160%);background:var(--accent);color:var(--on-accent);padding:12px 20px;border-radius:999px;font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .35s ease;z-index:20;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px)}
 .toast.show{transform:translate(-50%,0)}
+/* history section (summary from Supabase rpc/moztrap_history, see js/history.js) */
+.tiles.hist{grid-template-columns:repeat(4,minmax(0,1fr))}
+.row.hist{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.row.hist>.wide{grid-column:1/-1}

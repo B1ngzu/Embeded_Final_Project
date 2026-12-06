@@ -13,7 +13,10 @@ def load_env(path=Path(__file__).resolve().parent.parent / ".env"):
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip())
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":   # KEY="value" is common in .env files
+                    v = v[1:-1]
+                os.environ.setdefault(k.strip(), v)
 
 load_env()
 HOST, PORT = os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883"))
