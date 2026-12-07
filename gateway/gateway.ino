@@ -26,9 +26,14 @@ static uint16_t co2 = 0;
 static float scdT = NAN, scdRh = NAN;
 static uint32_t lastEnv = 0;
 
-struct Rx { Msg m; uint8_t mac[6]; };
+struct Rx { Msg m; uint8_t mac[6]; uint32_t rx_ms; };   // rx_ms = when the gateway received it
 static QueueHandle_t rxQueue;    // ESP-NOW callback -> ackTask
 static QueueHandle_t pubQueue;   // ackTask -> loop() (MQTT publish, may be slow over TLS)
+// Store-and-forward (E4): while MQTT/Internet is down, node messages wait in pubQueue and are sent
+// when it comes back. 300 x 40 bytes = 12 KB RAM = about 10 min of one node at 1 message / 2 s.
+#define PUB_QUEUE_LEN 300
+#define PUB_PER_LOOP 20          // publish at most this many per loop() pass, so MQTT keep-alive still runs
+static uint32_t pubDropped = 0;  // messages lost because the buffer was full
 WiFiClientSecure tls;
 PubSubClient mqtt(tls);
 
@@ -58,10 +63,19 @@ void ensurePeer(const uint8_t *mac) {
   esp_now_add_peer(&p);
 }
 
+// A node waits for the ACK before it sends the next seq, so a retry copy always has the last seq
+// (or, if very late, one just below it). A seq far below the last one, or back to 1, means the node
+// rebooted and its counter restarted: accept it and follow the new count, or that node's data would
+// be dropped for hours (until the new seq passes the old one).
+#define DUP_WINDOW 8
 bool isDuplicate(const Msg &m) {
   for (int i = 0; i < nodeCount; i++) {
     if (strncmp(nodes[i].id, m.node_id, sizeof(m.node_id)) == 0) {
-      if (m.seq <= nodes[i].lastSeq) return true;
+      uint32_t last = nodes[i].lastSeq;
+      if (m.seq == last) return true;                                           // retry copy
+      if (m.seq < last && last - m.seq <= DUP_WINDOW && m.seq != 1) return true; // late retry copy
+      if (m.seq < last) Serial.printf("%s restarted (seq %lu -> %lu)\n", nodes[i].id,
+                                      (unsigned long)last, (unsigned long)m.seq);
       nodes[i].lastSeq = m.seq;
       return false;
     }
@@ -129,7 +143,12 @@ void ackTask(void *) {
     strncpy(ack.node_id, rx.m.node_id, sizeof(ack.node_id) - 1);
     esp_now_send(rx.mac, (const uint8_t *)&ack, sizeof(ack));   // ACK even duplicates
     if (isDuplicate(rx.m)) { Serial.printf("dup seq %lu ignored\n", (unsigned long)rx.m.seq); continue; }
-    if (xQueueSend(pubQueue, &rx, 0) != pdTRUE) Serial.println("pubQueue full, message dropped");
+    rx.rx_ms = millis();
+    if (xQueueSend(pubQueue, &rx, 0) != pdTRUE) {
+      pubDropped++;
+      Serial.printf("buffer full (%d), seq %lu dropped (total %lu)\n", PUB_QUEUE_LEN,
+                    (unsigned long)rx.m.seq, (unsigned long)pubDropped);
+    }
   }
 }
 
@@ -137,7 +156,7 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   rxQueue = xQueueCreate(32, sizeof(Rx));
-  pubQueue = xQueueCreate(32, sizeof(Rx));
+  pubQueue = xQueueCreate(PUB_QUEUE_LEN, sizeof(Rx));
   initSensors();
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);   // modem sleep makes the gateway miss ESP-NOW packets
@@ -168,8 +187,10 @@ void loop() {
 
   if (millis() - lastEnv >= ENV_PERIOD_MS) { lastEnv = millis(); if (mqtt.connected()) publishEnv(); }
 
+  // Peek first, remove only after a successful publish: if MQTT is down or the publish fails,
+  // the message stays in the buffer and is sent on a later pass (store-and-forward).
   Rx rx;
-  while (xQueueReceive(pubQueue, &rx, 0) == pdTRUE) {
+  for (int sent = 0; sent < PUB_PER_LOOP && mqtt.connected() && xQueuePeek(pubQueue, &rx, 0) == pdTRUE; sent++) {
     char nid[13] = {0};
     memcpy(nid, rx.m.node_id, 12);
     JsonDocument doc;
@@ -180,11 +201,15 @@ void loop() {
     doc["presence"] = rx.m.presence ? 1 : 0;   // LD2410C on the node
     doc["event"] = rx.m.event == EV_DETECT ? "detect" : "telemetry";
     if (rx.m.event == EV_DETECT) doc["confidence"] = rx.m.confidence;
-    doc["rx_ms"] = millis();
+    doc["rx_ms"] = rx.rx_ms;                          // gateway uptime when received
+    uint32_t age = millis() - rx.rx_ms;
+    if (age > 2000) doc["delay_ms"] = age;            // only on buffered messages: how long it waited
     char buf[256];
     size_t n = serializeJson(doc, buf);
     String topic = String("moztrap/") + nid + (rx.m.event == EV_DETECT ? "/event" : "/status");
     bool ok = mqtt.publish(topic.c_str(), (const uint8_t *)buf, n, false);
-    Serial.printf("%s %s %s\n", ok ? "pub" : "PUB FAIL", topic.c_str(), buf);
+    Serial.printf("%s %s %s\n", ok ? "pub" : "PUB FAIL (kept for retry)", topic.c_str(), buf);
+    if (!ok) break;                                   // keep it in the buffer; maintainMqtt() reconnects
+    xQueueReceive(pubQueue, &rx, 0);                  // sent: now remove it
   }
 }

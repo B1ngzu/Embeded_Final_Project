@@ -55,15 +55,16 @@ flowchart LR
 
   subgraph Cloud["Cloud"]
     EMQX["EMQX Serverless<br/>MQTT broker"]
-    DB[("Data logger / DB<br/>(planned, M5)")]
+    DB[("Supabase Postgres<br/>(M5)")]
   end
 
   TX -- "ESP-NOW (2.4 GHz)<br/>packed struct Msg" --> RX
   ACK -- "ACK (same seq)" --> TX
   PUB -- "MQTT over TLS :8883<br/>moztrap/#" --> EMQX
   EMQX -- "MQTT over WSS :8084" --> DASH["Web dashboard<br/>dashboard/index.html"]
-  EMQX --> DB
-  EMQX --> LINE["LINE Messaging API<br/>(planned, M6)"]
+  EMQX -- "rule + HTTP connector" --> DB
+  DB -- "HTTPS rpc/moztrap_history" --> DASH
+  DB -- "pg_cron + pg_net<br/>daily 08:00 + urgent alerts" --> LINE["LINE Messaging API<br/>broadcast (M6)"]
   PUB -. "lure on/off (planned)" .-> TX
 ```
 
@@ -247,7 +248,8 @@ flowchart LR
 │   └── predict/       # โมเดลทำนายช่วงยุงออก
 ├── hardware/          # circuit-3d.html (โมเดลวงจร 3D), circuit-3d.png
 ├── tests/mic_test/    # ทดสอบไมค์ INMP441 อย่างเดียว
-├── tools/             # setup_mac.sh, sim_gateway.py (mock สำหรับเทสเท่านั้น)
+├── supabase/          # schema.sql: ตาราง, view และฟังก์ชัน history (M5)
+├── tools/             # setup_mac.sh, sim_gateway.py (mock สำหรับเทสเท่านั้น), line_alert.py (แจ้งเตือน LINE), supabase_check.py (ตรวจ/export Supabase), metrics.py (ค่าวัดผลสำหรับรายงาน)
 ├── docs/              # HANDOFF.md, CHECKSHEET.md (คำสั่งเช็ก/flash/debug)
 └── README.md
 ```
@@ -299,6 +301,87 @@ flowchart LR
 
 เปิด `dashboard/index.html` ในเบราว์เซอร์ ใส่ host, WSS port 8084, user/รหัส ของ EMQX แล้วกดเชื่อมต่อ (subscribe `moztrap/#`)
 
+### 4. เก็บข้อมูลย้อนหลัง (M5): Supabase
+
+EMQX ส่งทุกข้อความเข้า Supabase (Postgres) เอง ผ่าน rule + HTTP connector ไม่ต้องเปิดคอมทิ้งไว้ · dashboard อ่านสรุปจาก Supabase ทุก 1 นาที
+
+```
+gateway --MQTT--> EMQX --rule: SELECT topic, payload FROM "moztrap/#"--> HTTP POST /rest/v1/mqtt_messages --> Supabase
+dashboard --HTTPS (publishable key, อ่านอย่างเดียว)--> /rest/v1/rpc/moztrap_history --> ส่วน History
+```
+
+| ใน Supabase | คืออะไร |
+| --- | --- |
+| `mqtt_messages` | 1 แถวต่อ 1 ข้อความ MQTT (`ts`, `topic`, `payload` jsonb) · RLS เปิด ไม่มี policy → key สาธารณะอ่าน/เขียนไม่ได้ |
+| `moztrap_status`, `moztrap_detection`, `moztrap_env`, `moztrap_gateway` | view แยกคอลัมน์จาก payload (ใช้ใน SQL Editor / export) |
+| `moztrap_history()` | สรุปให้ dashboard: ยุงรายชั่วโมง 24 ชม. / รายวัน 7 วัน, CO₂ และอุณหภูมิห้องรายชั่วโมง, packet delivery 24 ชม. (จาก seq ของ status + detect) · key สาธารณะเรียกได้เฉพาะฟังก์ชันนี้ |
+
+**ตั้งค่า (ครั้งเดียว)**
+
+1. [supabase.com](https://supabase.com) → New project (region Singapore) → **SQL Editor** → วางทั้งไฟล์ [`supabase/schema.sql`](supabase/schema.sql) → Run
+2. Project Settings → **API Keys**: จด Project URL, **publishable key** (หรือ legacy `anon`) และ **secret key** (หรือ legacy `service_role`)
+3. EMQX Console → **Data Integration** → **HTTP Server**
+   - Connector: URL `https://<project>.supabase.co`
+   - Action: Method `POST`, Path `/rest/v1/mqtt_messages`
+   - Headers: `apikey: <secret key>` · `Content-Type: application/json` · `Prefer: return=minimal` (ถ้าเป็น legacy `service_role` ที่ขึ้นต้น `eyJ` ให้ใส่ `Authorization: Bearer <key>` เพิ่ม)
+   - Body: `{"topic":"${topic}","payload":${payload}}`
+   - Rule SQL: `SELECT topic, payload FROM "moztrap/#"`
+4. dashboard → ⚙ Settings → **Supabase**: ใส่ Project URL + publishable key → Load history (จำไว้ใน browser)
+5. ตรวจ: ใส่ `SUPABASE_*` ใน `.env` แล้วรัน
+   ```bash
+   .venv/bin/python tools/supabase_check.py --emqx      # สิทธิ์ของ key + ทดลอง insert แบบเดียวกับ EMQX + history
+   .venv/bin/python tools/supabase_check.py --export out/   # export เป็น CSV (เปิดใน Excel ได้) ใช้ในรายงาน
+   ```
+6. ค่าวัดผลสำหรับรายงาน (Quantitative Metrics) จากข้อมูลจริงใน Supabase: packet delivery, uptime, latency พร้อม mean / min / max / SD รายชั่วโมง วิธีวัดเขียนไว้หัวไฟล์ `tools/metrics.py`
+   ```bash
+   .venv/bin/python tools/metrics.py --hours 24 --latency 30 --md docs/metrics.md
+   ```
+
+**หลาย node (Scalability):** dashboard แยกข้อมูลตาม node ID ใน topic (`moztrap/<node>/...`) พอมี node ที่ 2 จะขึ้นปุ่มเลือก node พร้อมสถานะ, packet loss และจำนวนยุงของแต่ละตัว · Supabase แยก delivery ตาม node อยู่แล้ว · ทดสอบ 1 node จริง + 2 node จำลองพร้อมกัน:
+```bash
+.venv/bin/python tools/sim_gateway.py --nodes trap-02,trap-03 --no-gateway --loss 0.03   # ส่งเฉพาะ topic ของ node ไม่ยุ่งกับ gateway จริง
+```
+
+> secret / service_role key เขียนข้อมูลได้ทุกอย่าง: ใส่ไว้ใน EMQX และ `.env` เท่านั้น ห้ามใส่ใน dashboard หรือ commit
+> โควตาฟรี: EMQX Serverless ~1M rule actions/เดือน แต่ status ทุก 2 วิ + env ทุก 5 วิ ≈ 60k/วัน ≈ 1.8M/เดือน → **เปิดเครื่องได้ราว 16 วัน/เดือน** (พอสำหรับเทส + demo; ถ้าจะเปิดทั้งเดือนต้องลดความถี่ส่ง status/env ในเฟิร์มแวร์) · Supabase 500 MB ≈ 20 วัน: M5 ต้องเก็บข้อมูลดิบ จึงยังไม่ลบอะไร (มีคำสั่ง retention แบบ comment ไว้ใน `line.sql` สำหรับหลังจบโปรเจกต์)
+
+### 5. แจ้งเตือน LINE (M6): Supabase ส่งเอง
+
+`supabase/line.sql` ทำให้ Supabase ส่งการ์ด LINE (Flex Message, broadcast) เอง **ไม่ต้องเปิดคอม** ใช้ข้อมูลชุดเดียวกับข้อ 4
+
+| การ์ด | ส่งเมื่อ | เนื้อหา |
+| --- | --- | --- |
+| 🌅 **สรุปรายวัน** | ทุกวัน 08:00 (pg_cron) | ยุงเมื่อวาน (เทียบวันก่อน), ช่วงที่เจอบ่อยสุด, ความมั่นใจ AI, ฮีตเตอร์เฉลี่ย/สูงสุด, delivery %, CO₂ / อุณหภูมิ / ความชื้นห้อง |
+| 🔥 **ฮีตเตอร์ร้อนเกิน** | `temp_c ≥ heater_alert_c` (40°C) ครั้งเดียว จนกว่าจะต่ำกว่า 38°C | ไทม์ไลน์ + สิ่งที่ควรทำ |
+| 📴 **Gateway หลุด** | LWT `"0"` ค้างเกิน 2 นาที หรือไม่มีข้อมูลเกิน 10 นาที | |
+| ✅ **Gateway กลับมา** | มีข้อมูลเข้าอีกครั้งหลังหลุด | หายไปกี่นาที |
+
+ไม่แจ้งทุกครั้งที่เจอยุง (ดูในสรุปรายวัน / dashboard แทน) · การ์ดด่วนไม่เกิน 1 ใบต่อ 5 นาที (เรื่องที่เกิดพร้อมกันรวมเป็นใบเดียว) · ใช้โควตา LINE ฟรี (300/เดือน นับต่อเพื่อน) ประมาณ 30 ใบ/เดือน/คน
+
+**ทำงานยังไง:** pg_cron เรียก `moztrap_alert_check()` ทุกนาที → ดูข้อความล่าสุดใน `mqtt_messages` เทียบกับ `moztrap_alert_state` (จำว่าแจ้งอะไรไปแล้ว) → ถ้าเปลี่ยน สร้างการ์ดเป็น JSON ใน SQL แล้วส่งด้วย pg_net (HTTP จาก Postgres) ไป `api.line.me/v2/bot/message/broadcast` · token อยู่ใน Supabase Vault (เข้ารหัส)
+
+ตั้งค่าครั้งเดียว:
+1. LINE: [LINE Official Account Manager](https://manager.line.biz) → สร้าง OA → เปิด **Messaging API** → [LINE Developers console](https://developers.line.biz/console/) → แท็บ Messaging API → **Issue** *Channel access token (long-lived)* · สแกน QR เพิ่มบอทเป็นเพื่อน
+2. Supabase → SQL Editor → เก็บ token ใน Vault (พิมพ์ใน SQL Editor ของ Supabase เท่านั้น ห้ามใส่ในไฟล์ที่ commit):
+   ```sql
+   select vault.create_secret('<channel access token>', 'line_channel_access_token');
+   ```
+3. วาง `supabase/line.sql` ทั้งไฟล์ → Run (รัน `schema.sql` ก่อน)
+4. (ถ้ามี) ปุ่มเปิด dashboard บนการ์ด: `update moztrap_line_settings set dashboard_url = 'https://...';`
+
+ใช้งาน / ตรวจสอบ (SQL Editor):
+```sql
+select moztrap_line_daily();                       -- ส่งสรุปรายวันเดี๋ยวนี้ (ทดสอบ)
+select moztrap_alert_check(true);                  -- ดูการ์ดด่วนที่จะส่ง (ไม่ส่งจริง)
+select moztrap_line_recent();                      -- การ์ดที่ส่งไป + คำตอบจาก LINE (200 = ส่งแล้ว, 429 = โควตาหมด)
+update moztrap_line_settings set enabled = false;  -- ปิดแจ้งเตือนทั้งหมด
+```
+```bash
+.venv/bin/python tools/supabase_check.py --line    # ให้ LINE ตรวจ layout การ์ดที่ Supabase สร้าง (ไม่ส่ง)
+```
+
+**ทางเลือก (รันบนคอม):** `tools/line_alert.py` subscribe MQTT แล้วส่งการ์ดทุกเหตุการณ์ รวมถึงตอนเจอยุง (cooldown `ALERT_COOLDOWN_S`) · `--selftest` / `--dry-run` / `--validate` / `--preview` · **อย่ารันพร้อมกับ line.sql** จะได้การ์ดซ้ำ
+
 ---
 
 ## รูปแบบข้อมูล
@@ -320,6 +403,9 @@ typedef struct __attribute__((packed)) {
 
 - โหนดส่ง `MSG_DATA` แล้วรอ `MSG_ACK` ที่มี `seq` เดียวกัน 250 ms, ส่งซ้ำสูงสุด 3 ครั้ง
 - เกตเวย์ ACK ทุกข้อความ (รวมตัวซ้ำ) แต่ publish เฉพาะ `seq` ใหม่ของแต่ละ `node_id`
+- ถ้า `seq` ตกลงมามาก (เกิน 8) หรือกลับมาเป็น 1 = node รีบูต เกตเวย์เริ่มนับใหม่ตาม node (ไม่ทิ้งข้อมูล)
+- Store-and-forward (E4): ตอน MQTT/เน็ตหลุด ข้อความจาก node รอในบัฟเฟอร์ 300 ข้อความ (~10 นาที) แล้วส่งตอนต่อกลับได้
+  ข้อความที่รอนานเกิน 2 วิ จะมี `delay_ms` = เวลาที่รอในบัฟเฟอร์
 
 **MQTT topics (เกตเวย์ → EMQX)**
 
