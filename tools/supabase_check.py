@@ -52,7 +52,8 @@ def check_line(rest, service):
                  {"k": "heater", "txt": "ฮีตเตอร์ trap-01 ร้อน 40.8°C", "t": now},
                  {"k": "offline", "txt": "Gateway ขาดการติดต่อ (LWT)", "t": now}]}),
              ("alert: back online", "moztrap_line_alert_card", {"ev": [
-                 {"k": "online", "txt": "Gateway กลับมาออนไลน์ (หายไป 7 นาที)", "t": now}]})]
+                 {"k": "online", "txt": "Gateway กลับมาออนไลน์ (หายไป 7 นาที)", "t": now}]}),
+             ("reply: /ล่าสุด", "moztrap_line_now_card", {})]
     ok = True
     for name, fn, args in cards:
         code, card = call("POST", f"{rest}/rpc/{fn}", service, args)
