@@ -380,6 +380,26 @@ update moztrap_line_settings set enabled = false;  -- ปิดแจ้งเ�
 .venv/bin/python tools/supabase_check.py --line    # ให้ LINE ตรวจ layout การ์ดที่ Supabase สร้าง (ไม่ส่ง)
 ```
 
+**คำสั่งในแชท `/ล่าสุด`** (การ์ดสถานะตอนนี้: ฮีตเตอร์, gateway, ยุงวันนี้, เสียง, คนในห้อง, delivery 1 ชม., ค่าห้อง, แจ้งเตือน 3 อันล่าสุด)
+พิมพ์ `/ล่าสุด` (หรือ `/สถานะ`, `/now`) ในแชทกับบอท → ตอบกลับเฉพาะแชทนั้น · `/help` ดูคำสั่ง · ข้อความอื่นบอทเงียบ
+ใช้ reply API **ฟรี ไม่กินโควตา 300/เดือน**
+
+```
+LINE → Edge Function line-webhook (เช็ค X-Line-Signature ด้วย channel secret)
+     → rpc moztrap_line_webhook(body) → สร้างการ์ด moztrap_line_now_card() → pg_net → api.line.me/v2/bot/message/reply
+```
+
+ตั้งค่าครั้งเดียว:
+1. รัน `supabase/line.sql` ใหม่ทั้งไฟล์ (มีฟังก์ชันใหม่)
+2. Supabase → **Edge Functions** → Deploy a new function → **Via Editor** → ชื่อ `line-webhook` → วางโค้ด `supabase/functions/line-webhook/index.ts` → Deploy
+   (หรือ CLI: `supabase functions deploy line-webhook --no-verify-jwt`)
+3. ฟังก์ชัน `line-webhook` → **Details** → ปิด **Verify JWT with legacy secret** (LINE ส่ง JWT ไม่ได้ ใช้ลายเซ็น LINE แทน) → Save
+4. Edge Functions → **Secrets** → เพิ่ม `LINE_CHANNEL_SECRET` = Channel secret จาก LINE Developers → แท็บ Basic settings
+5. LINE Developers → แท็บ Messaging API → **Webhook URL** = `https://<project>.supabase.co/functions/v1/line-webhook` → **Verify** (ต้องขึ้น Success) → เปิด **Use webhook**
+6. LINE Official Account Manager → ตั้งค่าการตอบกลับ → ปิด **ข้อความตอบกลับอัตโนมัติ** (ไม่งั้นบอทจะตอบข้อความ default ซ้ำ)
+
+ตรวจ: `select moztrap_line_recent();` จะเห็นแถว `kind = reply` · ถ้าไม่ตอบ ดู Edge Functions → line-webhook → **Logs** (401 = secret ไม่ตรง)
+
 **ทางเลือก (รันบนคอม):** `tools/line_alert.py` subscribe MQTT แล้วส่งการ์ดทุกเหตุการณ์ รวมถึงตอนเจอยุง (cooldown `ALERT_COOLDOWN_S`) · `--selftest` / `--dry-run` / `--validate` / `--preview` · **อย่ารันพร้อมกับ line.sql** จะได้การ์ดซ้ำ
 
 ---

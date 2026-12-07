@@ -11,6 +11,7 @@
 -- Settings (heater limit, dashboard link, on/off):  update moztrap_line_settings set ...;
 -- Send the daily card now (test):                    select moztrap_line_daily();
 -- What was sent and what LINE answered:              select moztrap_line_recent();
+-- Chat command "/ล่าสุด" (reply card): also deploy supabase/functions/line-webhook (see README section 5).
 
 create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron with schema pg_catalog;
@@ -426,9 +427,160 @@ begin
   return card;
 end $$;
 
+-- ---------------------------------------------------------------- "/ล่าสุด" command (reply card, on demand)
+-- Someone types /ล่าสุด to the LINE bot -> LINE calls the Edge Function supabase/functions/line-webhook
+-- (checks LINE's signature) -> moztrap_line_webhook(body) -> reply card to that chat only.
+-- Replies use the reply API: free, they do not count toward the monthly broadcast quota.
+create or replace function public.moztrap_ago(t timestamptz)   -- '12 วิที่แล้ว' / '7 นาทีที่แล้ว' / '–'
+returns text language sql stable as $$
+  select case when t is null then '–'
+              when now() - t < interval '1 minute' then greatest(extract(epoch from now() - t)::int, 0) || ' วิที่แล้ว'
+              else moztrap_dur(now() - t) || 'ที่แล้ว' end
+$$;
+
+create or replace function public.moztrap_line_now_card()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  s       moztrap_line_settings;
+  st      record;          -- newest node status (raw payload: has presence, which the view does not)
+  env     record;
+  gw_off  boolean;
+  gw_ts   timestamptz;     -- newest gateway data of any kind
+  today   int; last_det timestamptz; conf double precision;
+  dv jsonb; recv bigint; d_exp bigint; pct double precision;
+  hot boolean; stale boolean;
+  pres text;
+  steps jsonb := '[]'; a record; i int := 0; na int;
+  note text := '';
+begin
+  select * into s from moztrap_line_settings where id = 1;
+  select m.ts, coalesce(m.payload ->> 'node_id', split_part(m.topic, '/', 2)) as node,
+         moztrap_num(m.payload -> 'temp_c', -40, 125) as temp_c,
+         moztrap_num(m.payload -> 'sound_dbfs', -160, 20) as snd,
+         m.payload -> 'presence' as presence
+    into st from mqtt_messages m
+    where m.topic like 'moztrap/%/status' and jsonb_typeof(m.payload) = 'object' order by m.ts desc limit 1;
+  select * into env from moztrap_env order by ts desc limit 1;
+  select m.ts into gw_ts from mqtt_messages m
+    where m.topic like 'moztrap/%' and m.topic <> 'moztrap/gateway/online' and m.topic <> 'moztrap/probe'
+    order by m.ts desc limit 1;
+  gw_off := coalesce((select active from moztrap_alert_state where name = 'gateway'), false)
+            or gw_ts is null or gw_ts < now() - interval '10 minutes';
+  select count(*), max(ts), avg(confidence) into today, last_det, conf from moztrap_detection
+    where ts >= date_trunc('day', now() at time zone 'Asia/Bangkok') at time zone 'Asia/Bangkok';
+  dv := moztrap_delivery(now() - interval '1 hour', now());
+  recv := (dv ->> 'recv')::bigint; d_exp := (dv ->> 'exp')::bigint;
+  pct := case when d_exp > 0 then recv * 100.0 / d_exp end;
+  hot := coalesce(st.temp_c >= s.heater_alert_c, false);
+  stale := st.ts is null or st.ts < now() - interval '2 minutes';
+  pres := case when st.presence is null or jsonb_typeof(st.presence) = 'null' then '–'
+               when st.presence::text in ('1', 'true') then 'มีคน' else 'ไม่มีคน' end;
+
+  select least(count(*), 3) into na from moztrap_line_log where kind = 'alert';
+  for a in select ts, alt from moztrap_line_log where kind = 'alert' order by ts desc limit 3 loop
+    i := i + 1;
+    steps := steps || jsonb_build_array(moztrap_fx_step(
+      to_char(a.ts at time zone 'Asia/Bangkok', 'DD/MM HH24:MI'),
+      split_part(a.alt, ' ', 2) || ' ' || coalesce(nullif(split_part(a.alt, ' · ', 2), ''), a.alt),
+      case when a.alt like '%🔥%' then '#F76B15' when a.alt like '%📴%' then '#E5484D' else '#46A758' end,
+      i = na));
+  end loop;
+  if na = 0 then
+    steps := jsonb_build_array(jsonb_build_object('type','text','text','ยังไม่มีแจ้งเตือน','size','sm','color','#8590A8'));
+  end if;
+
+  if hot then note := 'ฮีตเตอร์ร้อนเกิน ' || moztrap_f1(s.heater_alert_c, '°C') || ' ตรวจว่าเฟิร์มแวร์ตัดฮีตเตอร์ทำงาน';
+  elsif gw_off then note := 'Gateway ไม่ส่งข้อมูล เช็กไฟเลี้ยงและ Wi-Fi';
+  elsif stale then note := 'node ไม่ส่งข้อมูลเกิน 2 นาที เช็กไฟเลี้ยงของ node';
+  end if;
+
+  return moztrap_fx_card('📍', 'สถานะล่าสุด',
+    'ข้อมูล ณ ' || moztrap_thai_date(coalesce(st.ts, now())) || case when st.node is not null then ' · ' || st.node else '' end,
+    case when gw_off or stale then 'มีปัญหา' else 'ปกติ' end,
+    case when gw_off or stale then '#E5484D' else '#C5F82A' end,
+    case when gw_off or stale then '#FFFFFF' else '#0F1626' end,
+    jsonb_build_array(
+      jsonb_build_object('type','box','layout','horizontal','spacing','sm','contents', jsonb_build_array(
+        moztrap_fx_tile('ฮีตเตอร์', moztrap_f1(st.temp_c, '°'), case when hot then 'เกินขีด!' else 'ตัด ' || moztrap_f1(s.heater_alert_c, '°') end,
+                        case when hot then '#8A5700' else '#0F1626' end, case when hot then '#FDF0D6' else '#F4F6FA' end),
+        moztrap_fx_tile('Gateway', case when gw_off then 'ออฟไลน์' else 'ออนไลน์' end, moztrap_ago(gw_ts),
+                        case when gw_off then '#C4283A' else '#3D6B00' end, case when gw_off then '#FDE6E8' else '#E9F6D2' end),
+        moztrap_fx_tile('ยุงวันนี้', today::text, case when last_det is null then 'ตั้งแต่เที่ยงคืน'
+                        else 'ล่าสุด ' || to_char(last_det at time zone 'Asia/Bangkok', 'HH24:MI') end,
+                        case when today > 0 then '#C4283A' else '#0F1626' end, case when today > 0 then '#FDE6E8' else '#F4F6FA' end))),
+      jsonb_build_object('type','separator','margin','xl','color','#E1E6EF'),
+      jsonb_build_object('type','text','text','ตอนนี้','size','xs','weight','bold','color','#4A5470','margin','lg'),
+      jsonb_build_object('type','box','layout','vertical','spacing','sm','margin','md','contents', jsonb_build_array(
+        moztrap_fx_row('node ส่งล่าสุด', coalesce(st.node || ' · ', '') || moztrap_ago(st.ts)),
+        moztrap_fx_row('เสียง', moztrap_f1(st.snd, ' dBFS')),
+        moztrap_fx_row('คนในห้อง (LD2410C)', pres),
+        moztrap_fx_row('ส่งข้อมูลสำเร็จ 1 ชม.', case when pct is null then '–' else moztrap_f1(pct, '%') || ' (' || recv || '/' || d_exp || ')' end),
+        moztrap_fx_row('CO₂', case when env.co2_ppm is null then '–' else round(env.co2_ppm)::int || ' ppm' end),
+        moztrap_fx_row('ห้อง (อุณหภูมิ · ความชื้น)', moztrap_f1(env.temp_c, '°C') || ' · ' || moztrap_f1(env.rh, '%')),
+        moztrap_fx_row('แสง', case when env.lux is null then '–' else round(env.lux)::int || ' lux' end),
+        moztrap_fx_row('ค่าห้องอัปเดต', moztrap_ago(env.ts)))),
+      jsonb_build_object('type','separator','margin','xl','color','#E1E6EF'),
+      jsonb_build_object('type','text','text','แจ้งเตือนล่าสุด','size','xs','weight','bold','color','#4A5470','margin','lg'),
+      jsonb_build_object('type','box','layout','vertical','margin','md','contents',steps)),
+    note,
+    'MozTrap 📍 สถานะล่าสุด · ฮีตเตอร์ ' || moztrap_f1(st.temp_c, '°C') || ' · Gateway '
+      || case when gw_off then 'ออฟไลน์' else 'ออนไลน์' end || ' · ยุงวันนี้ ' || today,
+    s.dashboard_url);
+end $$;
+
+create or replace function public.moztrap_line_help_msg()
+returns jsonb language sql immutable as $$
+  select jsonb_build_object('type','text','text',
+    'คำสั่ง MozTrap' || chr(10) ||
+    '/ล่าสุด  ดูสถานะตอนนี้ (ฮีตเตอร์, gateway, ยุงวันนี้, ค่าห้อง, แจ้งเตือนล่าสุด)' || chr(10) ||
+    '/help  ดูคำสั่งทั้งหมด' || chr(10) || chr(10) ||
+    'ทุกเช้า 08:00 จะมีสรุปของเมื่อวาน และจะแจ้งทันทีถ้า gateway หลุดหรือฮีตเตอร์ร้อนเกิน')
+$$;
+
+-- body = LINE webhook JSON (already signature-checked by the Edge Function). Replies to each command.
+create or replace function public.moztrap_line_webhook(body jsonb)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  tok  text;
+  e    jsonb;
+  txt  text;
+  msg  jsonb;
+  rid  bigint;
+  n    int := 0;
+begin
+  select decrypted_secret into tok from vault.decrypted_secrets where name = 'line_channel_access_token' limit 1;
+  if tok is null or jsonb_typeof(body -> 'events') <> 'array' then
+    return 0;
+  end if;
+  for e in select * from jsonb_array_elements(body -> 'events') loop
+    msg := null;
+    if e ->> 'type' = 'follow' then                                      -- someone added the bot
+      msg := moztrap_line_help_msg();
+    elsif e ->> 'type' = 'message' and e #>> '{message,type}' = 'text' then
+      txt := lower(btrim(e #>> '{message,text}'));
+      if txt in ('/ล่าสุด', 'ล่าสุด', '/สถานะ', 'สถานะ', '/now', '/status') then
+        msg := moztrap_line_now_card();
+      elsif txt in ('/help', 'help', '/ช่วย', '/คำสั่ง', 'คำสั่ง') or txt like '/%' then
+        msg := moztrap_line_help_msg();
+      end if;                                                            -- other chat text: stay quiet
+    end if;
+    if msg is not null and coalesce(e ->> 'replyToken', '') <> '' then
+      rid := net.http_post(
+        url     := 'https://api.line.me/v2/bot/message/reply',
+        body    := jsonb_build_object('replyToken', e ->> 'replyToken', 'messages', jsonb_build_array(msg)),
+        headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer ' || tok),
+        timeout_milliseconds := 10000);
+      insert into moztrap_line_log (kind, request_id, alt)
+        values ('reply', rid, coalesce(msg ->> 'altText', left(msg ->> 'text', 120)));
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+
 -- ---------------------------------------------------------------- permissions
 -- Nothing here is for the public key. service_role may only build cards (tools/supabase_check.py --line
--- checks them with LINE) and read the send log; sending stays inside the database.
+-- checks them with LINE), read the send log, and pass signed LINE webhooks in (Edge Function line-webhook).
 do $$
 declare f regprocedure;
 begin
@@ -441,6 +593,8 @@ end $$;
 grant execute on function public.moztrap_line_daily_card(date) to service_role;
 grant execute on function public.moztrap_line_alert_card(jsonb) to service_role;
 grant execute on function public.moztrap_line_recent(int)       to service_role;
+grant execute on function public.moztrap_line_now_card()        to service_role;
+grant execute on function public.moztrap_line_webhook(jsonb)    to service_role;
 
 -- ---------------------------------------------------------------- schedule (pg_cron runs in UTC)
 select cron.schedule('moztrap-line-daily',  '0 1 * * *',  $$select public.moztrap_line_daily()$$);    -- 08:00 Bangkok
