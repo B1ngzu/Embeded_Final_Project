@@ -90,7 +90,14 @@ bool isDuplicate(const Msg &m) {
 // Non-blocking: at most one connect attempt every 5 s, so ESP-NOW ACKs keep flowing while MQTT is down.
 void maintainMqtt() {
   static uint32_t lastTry = 0;
-  if (mqtt.connected()) { mqtt.loop(); return; }
+  static bool wasUp = false;
+  if (mqtt.connected()) { wasUp = true; mqtt.loop(); return; }
+  if (wasUp) {   // log why the link dropped: state -4 = keepalive timeout, -3 = TCP/TLS lost
+    wasUp = false;
+    Serial.printf("MQTT LOST state=%d  Wi-Fi %s  RSSI %d dBm  uptime %lus  buffered %u\n", mqtt.state(),
+                  WiFi.status() == WL_CONNECTED ? "up" : "DOWN", WiFi.RSSI(), millis() / 1000,
+                  (unsigned)uxQueueMessagesWaiting(pubQueue));
+  }
   if (WiFi.status() != WL_CONNECTED) return;            // Wi-Fi auto-reconnects in the background
   if (lastTry && millis() - lastTry < 5000) return;
   lastTry = millis();
@@ -164,8 +171,8 @@ void setup() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Wi-Fi connecting");
   while (WiFi.status() != WL_CONNECTED) { delay(300); Serial.print("."); }
-  Serial.printf("\nGateway MAC %s  Wi-Fi channel %d  IP %s\n",
-                WiFi.macAddress().c_str(), WiFi.channel(), WiFi.localIP().toString().c_str());
+  Serial.printf("\nGateway MAC %s  Wi-Fi channel %d  RSSI %d dBm  IP %s\n",
+                WiFi.macAddress().c_str(), WiFi.channel(), WiFi.RSSI(), WiFi.localIP().toString().c_str());
   Serial.println("-> put this MAC and channel in node/secrets.h");
 
   if (esp_now_init() != ESP_OK) { Serial.println("ESP-NOW init failed"); return; }

@@ -26,11 +26,12 @@
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <freertos/stream_buffer.h>
+#include <soc/gpio_reg.h>
 #include "msg.h"
 #include "secrets.h"
 
 #define DETECT_THRESHOLD   0.8f    // model score that counts as "mosquito"
-#define DETECT_IN_A_ROW    2       // windows in a row above the threshold -> detection
+#define DETECT_IN_A_ROW    4       // windows in a row above the threshold (~2 s of steady buzz) -> detection; 2 let speech through
 #define DETECT_COOLDOWN_MS 10000   // one detection per 10 s (later: the fan's 10 s suction run)
 #define TELEMETRY_MS       2000
 #define GAIN               1       // raise to 4 or 8 if mosquito sounds score low on the real mic
@@ -48,14 +49,14 @@
 #define FAN_DUTY_LISTEN    0       // % while listening: off is quietest for the mic
 #define FAN_DUTY_SUCK      100     // % while sucking a mosquito in
 #define FAN_MIN_RPM        300     // below this while sucking = stalled or blocked (logged)
-#define SERVO_CLOSED_US    2388    // ~170 deg: closed flap (found with tests/servo_test, 5 Dec)
-#define SERVO_OPEN_US      1500    // ~90 deg: open flap
-#define SERVO_MOVE_MS      400     // time the MG996R needs to swing the flap
+#define SERVO_CLOSED_US    500     // 0 deg: closed flap (7 Dec)
+#define SERVO_OPEN_US      2500    // 180 deg: open flap
+#define SERVO_MOVE_MS      800     // time the MG996R needs to swing the flap and settle before the fan switches
 #define SUCK_MS            10000   // fan at full speed for 10 s per detection
-#define QUIET_MS           1000    // wait after the fan stops before listening again
-#define HEATER_ON_BELOW_C  35.0f   // lure: keep the film at 35-37 C (on/off with a 2 C band)
-#define HEATER_OFF_ABOVE_C 37.0f
-#define HEATER_MAX_C       40.0f   // safety cut-off (M7)
+#define QUIET_MS           4000    // wait for the fan to coast to a stop before listening (its noise scored 0.70)
+#define HEATER_ON_BELOW_C  69.0f   // lure: keep the film at 69-71 C (on/off with a 2 C band; raised from 35-37 on 7 Dec)
+#define HEATER_OFF_ABOVE_C 71.0f
+#define HEATER_MAX_C       80.0f   // safety cut-off (M7): probe tape and jumper insulation are good to ~80 C
 #define LURE_DEFAULT_ON    1       // heater lure on at boot; later the gateway's "lure" command sets it
 
 // ---- LD2410C 24 GHz presence radar (moved from the gateway on 6 Dec: it needs 5 V, which lives on this board)
@@ -257,13 +258,23 @@ void inferenceTask(void *) {
 // The flap closes while the fan still runs, so the mosquito is held in the catch chamber.
 // BIT_LISTEN is cleared for the whole cycle: the fan is far louder than a mosquito.
 static volatile uint32_t tachPulses = 0;
-void IRAM_ATTR onTach() { tachPulses++; }   // E2: fan TACH, 2 falling edges per turn
+// E2: fan TACH, 2 falling edges per turn. A real pulse stays LOW for milliseconds; crosstalk from the I2S
+// clock and PWM wires is a spike that is HIGH again by the time this runs, so the pin must still read LOW.
+// ~3000 rpm max = a pulse every 10 ms, so edges under 2 ms apart are noise too.
+static volatile uint32_t lastTachUs = 0;
+void IRAM_ATTR onTach() {
+  if (REG_READ(GPIO_IN_REG) & (1UL << FAN_TACH_PIN)) return;
+  uint32_t t = micros();
+  if (t - lastTachUs > 2000) { tachPulses++; lastTachUs = t; }
+}
 static volatile bool presenceEdge = true;   // true at boot so the first level is read once
 void IRAM_ATTR onPresence() { presenceEdge = true; }   // E2: LD2410C OUT changed; the task reads the level
 
+// 8-bit LEDC takes 0..256; 256 holds the pin HIGH with no edges. Using 255 as "full" left a short pulse
+// every period: the fan read it as a little PWM and kept turning, and the edges coupled into TACH as fake rpm.
 static void fanSet(int pct) {
-  uint32_t d = pct * 255 / 100;
-  ledcWrite(FAN_PWM_PIN, FAN_PWM_INVERTED ? 255 - d : d);
+  uint32_t d = constrain(pct, 0, 100) * 256 / 100;
+  ledcWrite(FAN_PWM_PIN, FAN_PWM_INVERTED ? 256 - d : d);
 }
 static void servoSet(uint32_t us) { ledcWrite(SERVO_PIN, us * 16384 / 20000); }   // 50 Hz, 14-bit
 static void heaterSet(bool on) { digitalWrite(HEATER_PIN, on ? HIGH : LOW); }
@@ -324,7 +335,7 @@ void controlTask(void *) {
         if (now - since >= SERVO_MOVE_MS) { fanSet(FAN_DUTY_SUCK); stallLogged = false; go(SUCKING); }
         break;
       case SUCKING:
-        if (!stallLogged && now - since >= 3000 && rpm < FAN_MIN_RPM) {   // fan had 3 s to spin up
+        if (!stallLogged && now - since >= 6000 && rpm < FAN_MIN_RPM) {   // fan had 6 s to spin up (it reaches ~800 rpm at 3 s)
           stallLogged = true;
           logLine("fan stall? %d rpm\n", rpm);
         }
@@ -385,15 +396,17 @@ void commsTask(void *) {
 }
 
 void setup() {
-  Serial.begin(115200);
-  delay(1500);
-  logLock = xSemaphoreCreateMutex();   // before anything calls logLine()
-  trapEvents = xEventGroupCreate();
-  // Actuators to a safe state first: heater off, fan off, flap closed.
+  // Actuators to a safe state before anything else: heater off, fan off.
+  // The fan MOSFET is off until GPIO15 drives it, and the fan reads an undriven PWM line as 100%,
+  // so every millisecond before fanSet(0) is a full-speed spin.
   pinMode(HEATER_PIN, OUTPUT);
   heaterSet(false);
   ledcAttach(FAN_PWM_PIN, FAN_PWM_HZ, 8);
   fanSet(0);
+  Serial.begin(115200);
+  delay(1500);
+  logLock = xSemaphoreCreateMutex();   // before anything calls logLine()
+  trapEvents = xEventGroupCreate();
   ledcAttach(SERVO_PIN, 50, 14);
   servoSet(SERVO_CLOSED_US);
   pinMode(FAN_TACH_PIN, INPUT_PULLUP);
@@ -431,6 +444,26 @@ void setup() {
   xTaskCreatePinnedToCore(commsTask, "comms", 4096, nullptr, 1, nullptr, 0);
 }
 
+// Manual servo test from Serial Monitor (115200, line ending "Newline"); all trap work happens in the tasks above.
+//   o / c     -> open / closed position used by the trap
+//   0-180     -> that angle (deg),  500-2500 -> that pulse (us)
+// The next trap cycle still opens and closes the flap by itself.
 void loop() {
-  vTaskDelete(nullptr);   // all work happens in the tasks above
+  if (Serial.available()) {
+    String s = Serial.readStringUntil('\n');
+    s.trim();
+    long us = -1;
+    if (s == "o") us = SERVO_OPEN_US;
+    else if (s == "c") us = SERVO_CLOSED_US;
+    else if (s.length() && isDigit(s[0])) {
+      long v = s.toInt();
+      us = v <= 180 ? 500 + v * 2000 / 180 : v;
+    }
+    if (us >= 0) {
+      us = constrain(us, 500, 2500);
+      servoSet(us);
+      logLine("manual servo %ld us (~%ld deg)\n", us, (us - 500) * 180 / 2000);
+    }
+  }
+  delay(50);
 }
