@@ -9,16 +9,16 @@
 // (แต่ละตัวคลาดได้หลายองศา ใช้หามุมของฝาจริงแล้วค่อยจดเป็นค่า us)
 //
 // Serial Monitor 115200 ตั้ง line ending เป็น "Newline":
-//   บูตมาจะไปที่ 0 องศาแล้วรอคำสั่ง (ไม่สลับเอง)
+//   บูตมาจะไปที่ค่าปิด (SERVO_CLOSED_US) แล้วรอคำสั่ง (ไม่สลับเอง)
 //   พิมพ์ 0-180      -> ไปที่มุมนั้น (องศา) แล้วหยุดสลับ
 //   พิมพ์ 500-2500   -> ไปที่ pulse นั้น (ไมโครวินาที) แล้วหยุดสลับ
-//   c / o            -> ไปที่ค่าปิด / เปิดใน node.ino ตอนนี้ (1000 / 2000 us)
+//   c / o            -> ไปที่ค่าปิด / เปิดใน node.ino ตอนนี้ (500 / 2500 us)
 //   s                -> สลับ 45 <-> 135 องศา (ห่างกัน 90 องศา) ทุก 2 วิ
 #include <esp_system.h>
 
 #define SERVO_PIN       17
-#define SERVO_CLOSED_US 1000   // ค่าเดียวกับ node.ino ตอนนี้
-#define SERVO_OPEN_US   2000
+#define SERVO_CLOSED_US 500    // ค่าเดียวกับ node.ino ตอนนี้ (0 องศา ฝาปิด)
+#define SERVO_OPEN_US   2500   // 180 องศา ฝาเปิด
 #define SWAP_A_DEG      45     // สลับไปมา 90 องศา โดยไม่ไปใกล้ปลายทาง 0 / 180 ที่อาจชนตัวหยุด
 #define SWAP_B_DEG      135
 #define SWAP_MS         2000
@@ -40,7 +40,7 @@ void setup() {
   if (esp_reset_reason() == ESP_RST_BROWNOUT)
     Serial.println("!! last reset = BROWNOUT: servo pulled the 5 V down, power it from the LM2596");
   ledcAttach(SERVO_PIN, 50, 14);
-  servoSet(degToUs(START_DEG));
+  servoSet(SERVO_CLOSED_US);                  // บูตไปตำแหน่งปิดเหมือน node.ino ฝาจะไม่สะบัด
   Serial.println("waiting · type 0-180 (deg), 500-2500 (us), c, o, or s (swap 45 <-> 135 deg)");
 }
 
