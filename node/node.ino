@@ -54,9 +54,9 @@
 #define SERVO_MOVE_MS      800     // time the MG996R needs to swing the flap and settle before the fan switches
 #define SUCK_MS            10000   // fan at full speed for 10 s per detection
 #define QUIET_MS           4000    // wait for the fan to coast to a stop before listening (its noise scored 0.70)
-#define HEATER_ON_BELOW_C  69.0f   // lure: keep the film at 69-71 C (on/off with a 2 C band; raised from 35-37 on 7 Dec)
-#define HEATER_OFF_ABOVE_C 71.0f
-#define HEATER_MAX_C       80.0f   // safety cut-off (M7): probe tape and jumper insulation are good to ~80 C
+#define HEATER_ON_BELOW_C  35.0f   // lure: keep the film at 35-37 C, near human skin (on/off with a 2 C band)
+#define HEATER_OFF_ABOVE_C 37.0f
+#define HEATER_MAX_C       40.0f   // safety cut-off (M7): heater off at once at or above 40 C
 #define LURE_DEFAULT_ON    1       // heater lure on at boot; later the gateway's "lure" command sets it
 
 // ---- LD2410C 24 GHz presence radar (moved from the gateway on 6 Dec: it needs 5 V, which lives on this board)
