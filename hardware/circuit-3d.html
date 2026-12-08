@@ -112,7 +112,7 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
       <tr><td class="n">22</td><td class="p"><span class="sw" style="background:var(--gnd)"></span>GND</td><td>GND ทุกตัว · BH1750 ADDR</td></tr>
     </tbody></table></div>
   </div>
-  <p class="note">ขนาดและตำแหน่งเป็นแบบร่างให้เห็นภาพการต่อสาย ไม่ใช่ขนาดจริงทุกชิ้น ขาของ ESP32-S3 อิงหัวต่อ J1 ของ DevKitC-1 เช็กชื่อขาบนบอร์ดจริงอีกครั้งก่อนต่อ · อัปเดต 6 ธ.ค.: LD2410C ย้ายมาโหนด (ขา 8/9/10 ไฟ 5V จาก LM2596), ขา PWM ของพัดลมผ่าน IRLZ44N ตัวที่ 2 (<code>FAN_PWM_INVERTED 1</code>) · บอร์ดที่ใช้จริงเป็นรุ่นเลียนแบบ ขา 5Vin รับไฟเข้าอย่างเดียว ห้ามต่อราง 5V เข้าขา 5Vin ตอนเสียบ USB</p>
+  <p class="note">ขนาดและตำแหน่งเป็นแบบร่างให้เห็นภาพการต่อสาย ไม่ใช่ขนาดจริงทุกชิ้น ขาของ ESP32-S3 อิงหัวต่อ J1 ของ DevKitC-1 เช็กชื่อขาบนบอร์ดจริงอีกครั้งก่อนต่อ · อัปเดต 6 ธ.ค.: LD2410C ย้ายมาโหนด (ขา 8/9/10 ไฟ 5V จาก LM2596), ขา PWM ของพัดลมผ่าน IRLZ44N ตัวที่ 2 (<code>FAN_PWM_INVERTED 1</code>) · บอร์ดที่ใช้จริงเป็นรุ่นเลียนแบบ ขา 5Vin รับไฟเข้าอย่างเดียว ห้ามต่อราง 5V เข้าขา 5Vin ตอนเสียบ USB · อัปเดต 7 ธ.ค.: บอร์ดทดลองมีแค่ 2 แผ่น จึงเหลือบอร์ดละ 1 แผ่น ESP32 วางให้ขา J1 อยู่แถวที่ 3 ของครึ่งล่าง (เหลือ 2 รูต่อขา) ฝั่ง J3 ไม่ได้ใช้ · ฮีตเตอร์ใช้ 5V จาก LM2596 OUT+ แทน 12V</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -176,16 +176,17 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
     var m=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.02,z1-z0+0.2),new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.45}));m.position.set(x,0.885,(z0+z1)/2);scene.add(m);return m;}
   var J1=['3V3','3V3','RST','GPIO4','GPIO5','GPIO6','GPIO7','GPIO15','GPIO16','GPIO17','GPIO18','GPIO8','GPIO3','GPIO46','GPIO9','GPIO10','GPIO11','GPIO12','GPIO13','GPIO14','5V','GND'];
   var J1HOLE={};
-  // ESP32 straddles two breadboards: J1 in the outer strip of board A's upper half, J3 in the outer strip of board B's lower half
+  // ESP32 on ONE 830 breadboard (header rows 0.9" apart): J1 (every pin we use) in the 3rd row of the lower strip (z=-SH[2]),
+  // leaving 2 free holes per pin outside the PCB (z=-SH[3], -SH[4]); J3 sits in the outer row of the upper strip (z=+SH[4]), unused
   function esp32(k,cx,cz){
     bx(k,6.4,0.16,2.6,cx,2.0,cz,PCB);
     bx(k,2.6,0.35,1.8,cx+1.4,2.25,cz,0x9aa3a8,{metalness:0.6,roughness:0.3});
     bx(k,0.9,0.05,1.8,cx+2.9,2.1,cz,0x1d2a22);
     bx(k,0.75,0.3,0.8,cx-3.0,2.22,cz-0.5,0xb9c0c4,{metalness:0.6});bx(k,0.75,0.3,0.8,cx-3.0,2.22,cz+0.5,0xb9c0c4,{metalness:0.6});
-    [-1.15,1.15].forEach(function(o){bx(k,22*PITCH,1.1,0.25,cx+0.1,1.4,cz+o,0x111111);});
+    [-1.162,1.162].forEach(function(o){bx(k,22*PITCH,1.1,0.25,cx+0.1,1.4,cz+o,0x111111);});
     var pins={};
-    J1.forEach(function(n,i){var x=cx+2.87-i*PITCH;var hole=V(x,TOP,SH[2]);hole.userData={j1:true};pins[n+'#'+i]=hole;if(!pins[n])pins[n]=hole;
-      cyl(k,0.035,0.4,x,2.2,cz-1.15,0xd4b04a,{metalness:0.8});});
+    J1.forEach(function(n,i){var x=cx+2.87-i*PITCH;var hole=V(x,TOP,-SH[3]);hole.userData={j1:true};pins[n+'#'+i]=hole;if(!pins[n])pins[n]=hole;
+      cyl(k,0.035,0.4,x,2.2,cz-1.162,0xd4b04a,{metalness:0.8});});
     bx(k,0.22,0.02,0.22,cx+2.87,2.09,cz-0.85,0xffffff);
     label('ขา 1 · 3V3',V(cx+5.0,3.4,cz-3.6),{small:true,leader:V(cx+2.87,2.1,cz-1.2)});
     label('USB · ขา 22 GND',V(cx-5.8,3.4,cz-3.6),{small:true,leader:V(cx-2.47,2.1,cz-1.2)});
@@ -193,7 +194,7 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   }
   function tube(k,from,to,color,lift,tip,isGnd,group){
     var a=from.clone(),b=to.clone(),h=lift||3;
-    [from,to].forEach(function(p){if(p.userData&&p.userData.j1)stripMark(p.x,SH[0],SH[4],isGnd?0x6b7570:color);});
+    [from,to].forEach(function(p){if(p.userData&&p.userData.j1)stripMark(p.x,-SH[0],-SH[4],isGnd?0x6b7570:color);});
     var mid=a.clone().add(b).multiplyScalar(0.5);mid.y=Math.max(a.y,b.y)+h;
     var curve=new THREE.CatmullRomCurve3([a,V(a.x,a.y+h*0.6,a.z),mid,V(b.x,b.y+h*0.6,b.z),b]);
     var m=new THREE.Mesh(new THREE.TubeGeometry(curve,56,0.08,8,false),mat(isGnd?(isDark()?GND_DARK:GND_LIGHT):color,{roughness:0.45}));
@@ -215,15 +216,15 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   function rail(zc,side,sign,x){return V(x,TOP,zc+sign*(side==='+'?2.2:1.9));}
 
   // ======================= NODE (left) =======================
-  var NX=-20,ZA=0,ZB=5.13;   // board A trench z=0, board B trench z=5.13
-  part('nbb','บอร์ดทดลอง (โหนด)','2 อันวางห่างกันเล็กน้อยให้ ESP32 คร่อม · รางล่างบอร์ด A: + = 3V3, − = GND · รางบนบอร์ด B: + = 5V, − = GND',0xe2dccb,'node');
-  breadboard('nbb',NX,-2.75,2.75,ZA,true,true);breadboard('nbb',NX,ZB-1.65,ZB+2.75,ZB,false,true);
+  var NX=-20,ZA=0,ZB=0;   // one breadboard per board (only 2 on hand: node + gateway) · ZB kept = 0: upper strip and upper rails of the same board
+  part('nbb','บอร์ดทดลอง 830 รู (โหนด)','แผ่นเดียว · ESP32 ขา J1 อยู่แถวที่ 3 ของครึ่งล่าง เหลือ 2 รูต่อขาให้เสียบสาย · รางล่าง: + = 3V3, − = GND · รางบน: + = 5V, − = GND · สายเชื่อม GND บน↔ล่าง',0xe2dccb,'node');
+  breadboard('nbb',NX,-2.75,2.75,ZA,true,true);
   var A3=function(x){return rail(ZA,'+',-1,x);},AG=function(x){return rail(ZA,'-',-1,x);},B5=function(x){return rail(ZB,'+',1,x);},BG=function(x){return rail(ZB,'-',1,x);};
   part('nesp','ESP32-S3 โหนด','DevKitC-1 N16R8 · ขา 1 (3V3) ฝั่งโมดูล · ขา 21–22 (5V, GND) ฝั่ง USB',PCB,'node');
-  var ECX=NX-3,ECZ=SH[4]+1.15;
+  var ECX=NX-3,ECZ=(SH[4]-SH[2])/2;   // J1 at z=-SH[2], J3 at z=+SH[4]
   var NP=esp32('nesp',ECX,ECZ);
   label('ESP32-S3 โหนด',V(ECX-1,6.2,ECZ+6.2),{leader:V(ECX-1,2.4,ECZ+0.9)});
-  label('3V3',V(NX+8.9,1.6,-2.3),{small:true});label('5V',V(NX+8.9,1.6,ZB+2.3),{small:true});
+  label('3V3',V(NX+8.9,1.6,-2.3),{small:true});label('5V',V(NX+8.9,1.6,2.3),{small:true});
 
   part('mic','ไมค์ INMP441','อยู่ในตัวเครื่อง ต่อด้วยสายจัมเปอร์ · SCK←GPIO4 · WS←GPIO5 · SD→GPIO6 · L/R→GND · VDD←3V3',C.mic,'node');
   var MX=NX-7,MZ=-11;
@@ -240,7 +241,7 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   var DS={gnd:V(DX-0.7,0.65,DZ-0.6),vcc:V(DX,0.65,DZ-0.6),dat:V(DX+0.7,0.65,DZ-0.6)};
   label('DS18B20',V(DX,2.6,DZ+1.6));
 
-  part('heat','ฟิล์มทำความร้อน 12V 4.5W','แปะบนแผ่นเทปฟอยล์ 5×5 ซม. · สาย A ← 12V · สาย B → IRLZ44N Drain',C.heat,'node');
+  part('heat','ฟิล์มทำความร้อน 39×12 มม. (ใช้ 5V)','แปะบนแผ่นเทปฟอยล์ · สาย A ← LM2596 OUT+ (5V) ต่อที่ขั้วตรง · สาย B → IRLZ44N Drain · 6 ธ.ค.: ต่อตรง 5V แล้วร้อนชัด',C.heat,'node');
   var HX=NX+16,HZ=11;
   bx('heat',5,0.06,5,HX,0.05,HZ,0xc9ced2,{metalness:0.7,roughness:0.35});bx('heat',3.9,0.04,1.2,HX,0.1,HZ,0xd98a1c);
   var HEAT={a:V(HX-2.4,0.12,HZ-0.3),b:V(HX-2.4,0.12,HZ+0.3)};
@@ -289,10 +290,11 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   resistor('res',V(Q2X-PITCH,TOP,ZB+SH[4]),BG(Q2X-0.9));
 
   part('ld','เรดาร์ LD2410C','ย้ายมาโหนด 6 ธ.ค. (ต้องใช้ 5V จาก LM2596) · OUT→GPIO8 (interrupt) · TX→GPIO9 · RX←GPIO10 · VCC←ราง 5V ห้ามใช้ 3V3 · 256000 baud',C.ld,'node');
-  var LDX=NX-3.5,LDZ=ZB+SH[4],LD={};
-  bx('ld',2.6,1.8,0.16,LDX,TOP+0.9+0.6,LDZ+0.1,0x1d3f6e);bx('ld',1.2,0.6,0.08,LDX,TOP+1.6,LDZ+0.2,0xb7a24a);
-  ['vcc','gnd','tx','rx','out'].forEach(function(n,i){var x=LDX-4*PITCH+i*2*PITCH;cyl('ld',0.035,0.7,x,TOP+0.3,LDZ,0xd4b04a,{metalness:0.7});LD[n]=V(x,TOP,ZB+SH[1]);stripMark(x,ZB+SH[0],ZB+SH[4],C.ld);});
-  label('LD2410C',V(LDX-2.5,5.4,LDZ+3.6),{leader:V(LDX,3.3,LDZ+0.1)});
+  // lower strip, right of the ESP32 (the upper strip there holds the 2 MOSFETs)
+  var LDX=NX+3,LDZ=-SH[4],LD={};
+  bx('ld',2.6,1.8,0.16,LDX,TOP+0.9+0.6,LDZ-0.1,0x1d3f6e);bx('ld',1.2,0.6,0.08,LDX,TOP+1.6,LDZ-0.2,0xb7a24a);
+  ['vcc','gnd','tx','rx','out'].forEach(function(n,i){var x=LDX-4*PITCH+i*2*PITCH;cyl('ld',0.035,0.7,x,TOP+0.3,LDZ,0xd4b04a,{metalness:0.7});LD[n]=V(x,TOP,-SH[1]);stripMark(x,-SH[0],-SH[4],C.ld);});
+  label('LD2410C',V(LDX+0.5,5.4,LDZ-3.8),{leader:V(LDX,3.3,LDZ-0.1)});
 
   part('lm','LM2596 (12V → 5V)','IN+ ← 12V · IN− ← GND อะแดปเตอร์ · OUT+ → ราง 5V · OUT− → ราง GND · ตั้ง 5.0V ก่อนต่อ',C.v5,'node');
   var LX=NX-14,LZ=-1;
@@ -301,14 +303,14 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   var LM={inP:V(LX-1.9,0.6,LZ-0.45),inN:V(LX-1.9,0.6,LZ+0.45),outP:V(LX+1.9,0.6,LZ-0.45),outN:V(LX+1.9,0.6,LZ+0.45)};
   label('LM2596',V(LX,2.6,LZ-2.0));
 
-  part('cap','ตัวเก็บประจุ 10000µF 35V','เสียบคร่อมราง 5V กับ GND ของบอร์ด B · ขาลบ (ฝั่งแถบขาว) ลงราง GND',0x6b4a1e,'node');
-  var KX=NX+1,KZ=ZB+2.05;
+  part('cap','ตัวเก็บประจุ 10000µF 35V','เสียบคร่อมราง 5V กับ GND (รางบน) · ขาลบ (ฝั่งแถบขาว) ลงราง GND',0x6b4a1e,'node');
+  var KX=NX+1.4,KZ=ZB+2.05;
   cyl('cap',0.9,3.4,KX,TOP+0.5+1.7,KZ,0x2a2a2a);cyl('cap',0.92,0.08,KX,TOP+0.5+3.42,KZ,0x9aa0a6,{metalness:0.7});
   bx('cap',0.5,3.3,0.06,KX,TOP+0.5+1.7,KZ-0.88,0xf2f2f2);
   cyl('cap',0.03,0.5,KX,TOP+0.25,ZB+2.2,0xc0c6ca,{metalness:0.7});cyl('cap',0.03,0.5,KX,TOP+0.25,ZB+1.9,0xc0c6ca,{metalness:0.7});
   label('10000µF',V(KX-2.0,6.6,KZ+1.8),{leader:V(KX,4.9,KZ)});
 
-  part('pwr','อะแดปเตอร์ 12V 2A + แจ็ค DC','ไฟเข้าระบบโหนด · + แยกไป LM2596 พัดลม ฟิล์มความร้อน',C.v12,'node');
+  part('pwr','อะแดปเตอร์ 12V 2A + แจ็ค DC','ไฟเข้าระบบโหนด · + แยกไป LM2596 และพัดลม ขา 2',C.v12,'node');
   bx('pwr',4,3,2.6,NX-27,1.5,5,0x2a2a2a);bx('pwr',1.2,0.8,0.8,NX-21,0.4,4,0x2a2a2a);
   lead('pwr',[V(NX-25,1,5),V(NX-23,0.2,4.6),V(NX-21.6,0.4,4)],0x111111,0.18);
   var JACK={p:V(NX-20.4,0.7,3.75),n:V(NX-20.4,0.7,4.25)};
@@ -317,17 +319,17 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   // ---- node wires
   function t(k,a,b,c,l,tip,g){return tube(k,a,b,c,l,tip,g,'node');}
   // board power: ESP pins → rails once, then devices take power from the rails
-  t(['nesp','nbb'],NP['3V3'],A3(ECX+2.87),C.v33,2.2,'ESP32 ขา 1 (3V3) → ราง + ล่างบอร์ด A (ราง 3V3)');
-  t(['nesp','nbb'],NP['GND'],AG(ECX-2.464),C.gnd,1.8,'ESP32 ขา 22 (GND) → ราง − ล่างบอร์ด A',true);
+  t(['nesp','nbb'],NP['3V3'],A3(ECX+2.87),C.v33,2.2,'ESP32 ขา 1 (3V3) → ราง + ล่าง (ราง 3V3)');
+  t(['nesp','nbb'],NP['GND'],AG(ECX-2.464),C.gnd,1.8,'ESP32 ขา 22 (GND) → ราง − ล่าง',true);
   t(['nesp','lm'],NP['5V'],B5(ECX-2.21),C.v5,3.6,'ESP32 ขา 21 (5Vin) ← ราง 5V · ใช้ตอนติดตั้งจริงที่ไม่มี USB เท่านั้น ห้ามต่อตอนเสียบ USB');
-  t('nbb',AG(NX-7.6),BG(NX-7.6),C.gnd,4.2,'สายเชื่อมราง GND บอร์ด A ↔ บอร์ด B',true);
+  t('nbb',AG(NX-7.6),BG(NX-7.6),C.gnd,4.2,'สายเชื่อมราง GND ล่าง ↔ บน (ด้านซ้ายสุดของบอร์ด)',true);
   t(['lm','nbb'],LM.outP,B5(NX-7.9),C.v5,2.4,'LM2596 OUT+ → ราง 5V');
   t(['lm','nbb'],LM.outN,BG(NX-7.3),C.gnd,2.6,'LM2596 OUT− → ราง GND',true);
   t(['pwr','lm'],JACK.p,LM.inP,C.v12,2,'12V → LM2596 IN+');
   t(['pwr','lm'],JACK.n,LM.inN,C.gnd,1.6,'GND อะแดปเตอร์ → LM2596 IN−',true);
   t(['pwr','nbb'],JACK.n,BG(NX-7.0),C.gnd,2.2,'GND อะแดปเตอร์ → ราง GND',true);
   t(['pwr','fan'],JACK.p,FAN.v12,C.v12,6,'12V → พัดลม ขา 2');
-  t(['pwr','heat'],JACK.p,HEAT.a,C.v12,7,'12V → ฟิล์มทำความร้อน สาย A');
+  t(['lm','heat'],LM.outP,HEAT.a,C.v5,7,'LM2596 OUT+ (5V) → ฟิล์มทำความร้อน สาย A · ขันรวมที่ขั้ว OUT+ ไม่ผ่านบอร์ดทดลอง');
   // signals
   t('mic',NP['GPIO4'],MIC.sck,C.mic,4,'GPIO4 → INMP441 SCK');
   t('mic',NP['GPIO5'],MIC.ws,0x0b6f63,4.4,'GPIO5 → INMP441 WS');
@@ -353,13 +355,13 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   t('ld',NP['GPIO8'],LD.out,C.ld,3.4,'GPIO8 ← LD2410C OUT (HIGH = มีคน)');
   t('ld',NP['GPIO9'],LD.tx,C.ld,3.8,'GPIO9 (UART1 RX) ← LD2410C TX');
   t('ld',NP['GPIO10'],LD.rx,C.ld,4.2,'GPIO10 (UART1 TX) → LD2410C RX');
-  t('ld',V(LD.vcc.x,TOP,ZB+SH[0]),B5(LDX-2.2),C.v5,3.0,'ราง 5V → LD2410C VCC');
-  t('ld',V(LD.gnd.x,TOP,ZB+SH[0]),BG(LDX-1.8),C.gnd,2.8,'ราง GND → LD2410C GND',true);
+  t('ld',V(LD.vcc.x,TOP,-SH[0]),B5(NX+2.4),C.v5,3.0,'ราง 5V (รางบน) → LD2410C VCC · ข้ามร่องกลางบอร์ด');
+  t('ld',V(LD.gnd.x,TOP,-SH[0]),AG(LDX-1.8),C.gnd,2.8,'ราง GND (รางล่าง) → LD2410C GND',true);
 
   // ======================= GATEWAY (right) =======================
   var GX=26;
-  part('gbb','บอร์ดทดลอง (เกตเวย์)','2 อันวางห่างกันเล็กน้อยให้ ESP32 คร่อม · รางล่างบอร์ด A: ใช้แค่ − = GND · รางบนบอร์ด B: + = 3V3, − = GND',0xe2dccb,'gw');
-  breadboard('gbb',GX,-2.75,2.75,ZA,true,true);breadboard('gbb',GX,ZB-1.65,ZB+2.75,ZB,false,true);
+  part('gbb','บอร์ดทดลอง 830 รู (เกตเวย์)','แผ่นเดียว วางแบบเดียวกับโหนด · รางล่าง: ใช้แค่ − = GND · รางบน: + = 3V3, − = GND',0xe2dccb,'gw');
+  breadboard('gbb',GX,-2.75,2.75,ZA,true,true);
   var gA5=function(x){return rail(ZA,'+',-1,x);},gAG=function(x){return rail(ZA,'-',-1,x);},gB3=function(x){return rail(ZB,'+',1,x);},gBG=function(x){return rail(ZB,'-',1,x);};
   part('gesp','ESP32-S3 เกตเวย์','DevKitC-1 N16R8 · รับ ESP-NOW ส่งขึ้น MQTT/TLS · ไฟเข้าทาง USB',PCB,'gw');
   var GCX=GX-3;
@@ -386,9 +388,9 @@ td.n{color:var(--muted);font-family:var(--mono);font-size:12px;width:1%}
   label('USB 5V',V(GX-15,4.2,-6));
 
   function g(k,a,b,c,l,tip,gg){return tube(k,a,b,c,l,tip,gg,'gw');}
-  g(['gesp','gbb'],GP['3V3'],gB3(GCX+2.87),C.v33,3.6,'ESP32 ขา 1 (3V3) → ราง + บนบอร์ด B (ราง 3V3)');
-  g(['gesp','gbb'],GP['GND'],gAG(GCX-2.464),C.gnd,1.7,'ESP32 ขา 22 (GND) → ราง − ล่างบอร์ด A',true);
-  g('gbb',gAG(GX-7.6),gBG(GX-7.6),C.gnd,4.2,'สายเชื่อมราง GND บอร์ด A ↔ บอร์ด B',true);
+  g(['gesp','gbb'],GP['3V3'],gB3(GCX+2.87),C.v33,3.6,'ESP32 ขา 1 (3V3) → ราง + บน (ราง 3V3)');
+  g(['gesp','gbb'],GP['GND'],gAG(GCX-2.464),C.gnd,1.7,'ESP32 ขา 22 (GND) → ราง − ล่าง',true);
+  g('gbb',gAG(GX-7.6),gBG(GX-7.6),C.gnd,4.2,'สายเชื่อมราง GND ล่าง ↔ บน',true);
   g(['scd','bh'],GP['GPIO15'],SCD.sda,C.i2c,3.4,'GPIO15 ↔ SCD40 SDA');
   g(['scd','bh'],GP['GPIO16'],SCD.scl,0x0b6f96,3.8,'GPIO16 → SCD40 SCL');
   g(['bh','scd'],V(SCD.sda.x,TOP,ZB+SH[0]),V(BH.sda.x,TOP,ZB+SH[0]),C.i2c,1.0,'SDA ต่อพ่วง SCD40 → BH1750');

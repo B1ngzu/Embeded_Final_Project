@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MozTrap โหนดประกอบจริง 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #f3f5f7; --panel: #ffffff; --fg: #1d2630; --muted: #5b6875; --line: #d5dbe1;
+    --accent: #1f6fe0; --ctl: #e8edf2; --ctl-on: #1f6fe0; --ctl-on-fg: #ffffff; --warn: #a3520c;
+    --font: "IBM Plex Sans Thai", system-ui, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12171d; --panel: #1b222a; --fg: #e6ebf0; --muted: #9aa7b4; --line: #2c3641;
+      --accent: #5b9bff; --ctl: #26303a; --ctl-on: #5b9bff; --ctl-on-fg: #0c1218; --warn: #f0a35e; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.5;
+    padding: 20px max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px));
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; text-wrap: balance; }
+  h2 { font-size: 14px; font-weight: 600; margin: 8px 8px 4px; color: var(--muted); }
+  .sub { color: var(--muted); margin: 0 0 16px; max-width: 80ch; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  #view { width: 100%; height: min(68vh, 640px); min-height: 380px; position: relative; overflow: hidden; }
+  #view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .lbl { position: absolute; left: 0; top: 0; pointer-events: none; font-size: 12px; font-weight: 500; white-space: nowrap;
+         padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+         border: 1px solid var(--line); color: var(--fg); }
+  .lbl[hidden] { display: none; }
+  .tip { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; max-width: 270px; padding: 8px 10px;
+         background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px;
+         font-size: 13px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .tip b { display: block; font-weight: 600; font-size: 14px; }
+  .tip span { display: block; color: var(--muted); }
+  .tip u { display: block; margin-top: 4px; color: var(--accent); text-decoration: none; font-weight: 500; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  button { font: inherit; font-size: 14px; color: var(--fg); background: var(--ctl); border: 0; border-radius: 6px;
+           padding: 8px 12px; cursor: pointer; min-height: 38px; }
+  button[aria-pressed="true"] { background: var(--ctl-on); color: var(--ctl-on-fg); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .states { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0 12px 8px; }
+  .states li { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--ctl); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .states li.on { background: var(--ctl-on); color: var(--ctl-on-fg); }
+  .serial { margin: 0 12px 10px; padding: 8px 10px; border-radius: 6px; background: var(--ctl); font: 12px/1.5 ui-monospace, Menlo, monospace;
+            white-space: pre-wrap; overflow-wrap: anywhere; min-height: 2.2em; }
+  .hint { color: var(--muted); font-size: 13px; padding: 0 12px 12px; margin: 0; }
+  .parts { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; max-height: calc(68vh + 190px); overflow: auto; }
+  .grp { font-size: 12px; color: var(--muted); margin: 10px 8px 2px; font-weight: 600; }
+  .part { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; width: 100%; text-align: left;
+          background: transparent; padding: 7px 8px; border-radius: 6px; align-items: start; min-height: 0; }
+  .part:hover { background: var(--ctl); }
+  .part[aria-pressed="true"] { background: var(--ctl); outline: 2px solid var(--accent); }
+  .part .dot { width: 14px; height: 14px; border-radius: 50%; margin-top: 4px; border: 1px solid rgba(0,0,0,.15); }
+  .part b { display: block; font-weight: 600; }
+  .part span { color: var(--muted); font-size: 13px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  .card h2 { margin: 0 0 6px; font-size: 15px; color: var(--fg); }
+  .card ul { margin: 0; padding-left: 20px; }
+  .card li { margin: 4px 0; }
+  .card.warn h2 { color: var(--warn); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--ctl); padding: 0 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MozTrap โหนด: วงจรเต็มติดตั้งในตัวเครื่องจริง</h1>
+  <p class="sub">ชิ้นส่วนรุ่นที่สั่งมาจริง ขนาดตามของจริงโดยประมาณ (1 ช่องกริด = 10 ซม.) วงจรบอร์ด node ตาม <code>hardware/circuit-3d.html</code> ยกไปติดบนแผ่นข้างท่อ · ตำแหน่งในหน้านี้เป็นข้อเสนอให้ทีมดู ยังไม่ได้ตกลงแบบกลไก</p>
+  <div class="grid">
+    <div class="stage">
+      <div id="view" aria-label="โมเดล 3 มิติของเครื่องดักยุงพร้อมวงจร"><div class="tip" id="tip" hidden><b></b><span></span><u></u></div></div>
+      <div class="bar">
+        <button id="bCatch" type="button">จำลองเจอยุง</button>
+        <button id="bHeat" type="button" aria-pressed="true">ฮีตเตอร์ (ตัวล่อ)</button>
+        <button id="bWires" type="button" aria-pressed="true">สายไฟ</button>
+        <button id="bLabels" type="button" aria-pressed="true">ป้ายชื่อ</button>
+        <button id="bBox" type="button">ซูมแผ่นวงจร</button>
+        <button id="bAll" type="button">มองทั้งเครื่อง</button>
+        <button id="bRot" type="button" aria-pressed="false">หมุนอัตโนมัติ</button>
+      </div>
+      <ol class="states" id="states" aria-label="สถานะของ control task">
+        <li data-s="LISTENING">LISTENING</li><li data-s="OPENING">OPENING 0.4 วิ</li><li data-s="SUCKING">SUCKING 10 วิ</li><li data-s="CLOSING">CLOSING 0.4 วิ</li><li data-s="SETTLING">SETTLING 1 วิ</li>
+      </ol>
+      <div class="serial" id="serial" aria-live="polite"></div>
+      <p class="hint">ลากเพื่อหมุน · ล้อเมาส์หรือบีบนิ้วเพื่อซูม · ชี้หรือแตะชิ้นส่วนเพื่อดูชื่อ ขนาด และขาที่ต่อ · กดชื่อทางขวาเพื่อดูว่าอยู่ตรงไหน</p>
+    </div>
+    <div class="parts" id="parts"><h2>ชิ้นส่วน</h2></div>
+  </div>
+
+  <div class="cards">
+    <section class="card">
+      <h2>ทำไมวางแบบนี้</h2>
+      <ul>
+        <li><b>ไมค์อยู่บนสุด ฝั่งตรงข้ามแผ่นวงจร</b> ไกลพัดลมที่สุด และอยู่ในกระเปาะข้างท่อ ไม่โดนลมตรง</li>
+        <li><b>พัดลมอยู่ใต้ท่อ</b> ดูดจากปากท่อลงถุง ขนาด 120 มม. พอดีกับท่อ OD 120 มม.</li>
+        <li><b>ฮีตเตอร์อยู่ผนังในใกล้ปากท่อ</b> ยุงที่บินมาหาความร้อนจะอยู่ในทางลมพอดี</li>
+        <li><b>แผ่นวงจรติดข้างท่อ</b> สายสั้นทุกเส้น สาย 12V ไปพัดลมกับสาย 5V ไปฮีตเตอร์ไม่ต้องลากไกล</li>
+        <li><b>LD2410C อยู่ขอบบนแผ่นวงจร หันออกหาห้อง</b> ไกลพัดลมกว่าจุดอื่นบนแผ่น</li>
+      </ul>
+    </section>
+    <section class="card warn">
+      <h2>ต้องระวังตอนประกอบจริง</h2>
+      <ul>
+        <li><b>บอร์ดทดลองตั้งแนวดิ่ง สายหลุดง่าย</b> กดทุกสายให้แน่น แล้วใช้เทปหรือกาวร้อนยึดสายช่วงที่ห้อย โดยเฉพาะสายฮีตเตอร์ที่เคยหลวม</li>
+        <li><b>LD2410C ไวต่อการสั่น</b> ถ้าพัดลมทำให้แผ่นสั่นจน <code>person IN RANGE</code> ขึ้นเอง ให้รองด้วยโฟม หรือย้ายไปติดผนังห้องด้วยสายยาว</li>
+        <li><b>ตอนติดตั้งจริงไม่มี USB:</b> ต่อราง 5V เข้าขา 5Vin ของ ESP32 ได้ แต่<b>ห้ามเสียบ USB พร้อมกัน</b> ตอน upload ให้ถอดสาย 5Vin ออกก่อน</li>
+        <li><b>ตะแกรงกันนิ้วกับขาตั้งยังไม่ได้ซื้อ</b> ต้องหาเพิ่มก่อนใช้จริง</li>
+        <li><b>รูทะลุผนังท่อ</b> สำหรับสายฮีตเตอร์และหัววัดให้เจาะเล็กที่สุด แล้วปิดรอบสายด้วยเทป ไม่งั้นลมรั่วและยุงหนีออกทางรู</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>gateway อยู่ที่ไหน</h2>
+      <ul>
+        <li>คนละบอร์ด วางที่อื่นในห้อง เช่น ชั้นวางของ ใช้ไฟ USB</li>
+        <li>SCD40 + BH1750 ต่อ I2C ขา 15/16 ของ gateway วัดอากาศและแสงของห้อง</li>
+        <li>รับข้อมูลจาก node ทาง ESP-NOW ส่งต่อขึ้น MQTT ไป dashboard</li>
+        <li>SCD40 ควรอยู่ห่างขวดยีสต์ ไม่งั้นค่า CO₂ จะสูงเกินจริง</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  'use strict';
+  // 1 unit = 100 mm
+  var PARTS = [
+    { k: 'tube', g: 'ตัวเครื่อง', name: 'ท่ออะคริลิกใส', desc: 'ตัวเครื่อง วางตั้ง ปากท่อด้านบนคือช่องดัก', size: 'ID 114 / OD 120 มม. ยาว 250 มม.', c: 0x9fc3e6 },
+    { k: 'flap', g: 'ตัวเครื่อง', name: 'ฝาช่องดัก', desc: 'บานพับด้านเดียวกับเซอร์โว · ปิดที่ 170° ตอนฟัง เปิดที่ 90° ตอนดูด', size: 'Ø ~125 มม. (อะคริลิกบาง)', c: 0x6fa6dc },
+    { k: 'servo', g: 'ตัวเครื่อง', name: 'เซอร์โว MG996R', desc: 'แกนตรงกับบานพับฝา · สัญญาณขา 17 · ไฟจากราง 5V ของ LM2596', size: '40 × 20 × 38 มม.', c: 0x2f6fe0 },
+    { k: 'heater', g: 'ตัวเครื่อง', name: 'แผ่นความร้อน + เทปฟอยล์', desc: 'แปะผนังในใกล้ปากท่อ ไม่ขวางลม · ไฟ 5V ผ่าน IRLZ44N ตัวที่ 1 (ขา 18) · เทปฟอยล์ช่วยกระจายความร้อน', size: 'แผ่น 39 × 12 มม. · ฟอยล์ ~70 × 35 มม.', c: 0xd98c1f },
+    { k: 'probe', g: 'ตัวเครื่อง', name: 'DS18B20 (หัววัดแท่งเหล็ก)', desc: 'แปะทับแผ่นความร้อนให้แนบ · ขา 7 · คุม 35–37 °C ตัดที่ 40 °C', size: 'Ø6 × 50 มม. สาย 1 ม.', c: 0x9aa4ae },
+    { k: 'mic', g: 'ตัวเครื่อง', name: 'ไมค์ INMP441 ในกระเปาะข้างท่อ', desc: 'จุดที่สูงสุดและไกลพัดลมที่สุด · มีโฟมบางกันลมที่ปากกระเปาะ · ขา 4/5/6 · ไฟ 3V3', size: 'บอร์ด ~14 × 14 มม. · กระเปาะ Ø20 มม.', c: 0x1d9e75 },
+    { k: 'fan', g: 'ตัวเครื่อง', name: 'พัดลม Arctic P12 Pro PST', desc: 'ใต้ท่อ ดูดลมจากปากท่อลงถุง · ขา 2 รับ 12V ตรงจากแจ็ค · PWM ขา 15 ผ่าน IRLZ44N ตัวที่ 2 · TACH ขา 16', size: '120 × 120 × 25 มม.', c: 0x30353c },
+    { k: 'guard', g: 'ตัวเครื่อง', name: 'ตะแกรงกันนิ้ว (ยังไม่ได้ซื้อ)', desc: 'ใต้พัดลม กันนิ้วโดนใบพัดตอนถอดถุง', size: '120 มม.', c: 0x8a96a3 },
+    { k: 'bag', g: 'ตัวเครื่อง', name: 'ถุงไนลอน 100 mesh', desc: 'สวมใต้พัดลม ยุงถูกเป่าลงก้นถุง', size: 'ยาว ~200 มม.', c: 0xdfe6ee },
+    { k: 'stand', g: 'ตัวเครื่อง', name: 'ขาตั้ง (ยังไม่ได้ซื้อ)', desc: 'ยกเครื่องให้ถุงห้อยได้และลมออกได้', size: 'สูง ~30 ซม.', c: 0x6b7686 },
+    { k: 'co2', g: 'ตัวล่อ CO₂', name: 'ขวดยีสต์ + สาย CO₂', desc: 'วางพื้นแยกจากวงจร สายเสียบเฉียงเข้าผนังหลังใกล้ปากท่อ ข้างแผ่นความร้อน ให้ CO₂ กับความร้อนล่อยุงจุดเดียวกัน', size: 'ขวด ~1.5 ลิตร · สาย Ø6 มม.', c: 0xc9a54a },
+
+    { k: 'panel', g: 'วงจร node (แผ่นข้างท่อ)', name: 'แผ่นยึดวงจร', desc: 'อะคริลิกหรือฟิวเจอร์บอร์ด รัดติดข้างท่อด้วยสายรัด 2 เส้น', size: '~200 × 190 มม.', c: 0xcfd6dd },
+    { k: 'bb', g: 'วงจร node (แผ่นข้างท่อ)', name: 'บอร์ดทดลอง 830 รู', desc: 'ESP32-S3 คร่อมกลาง · ราง 3V3 / ราง 5V / ราง GND ร่วม', size: '165 × 55 มม.', c: 0xf2f1ea },
+    { k: 'esp', g: 'วงจร node (แผ่นข้างท่อ)', name: 'ESP32-S3 N16R8 (node)', desc: 'ฟังเสียงด้วย AI + คุมฝา พัดลม ฮีตเตอร์ · ใช้ขา 4–10, 15–18', size: '~69 × 26 มม.', c: 0x1b4d8c },
+    { k: 'mos', g: 'วงจร node (แผ่นข้างท่อ)', name: 'IRLZ44N × 2 + R 4.7k × 3', desc: 'ตัวที่ 1 = ฮีตเตอร์ (ขา 18) · ตัวที่ 2 = พัดลม (ขา 15) · R ดึง Gate ลง GND 2 ตัว + R pull-up TACH 1 ตัว', size: 'TO-220', c: 0x3a3f45 },
+    { k: 'lm', g: 'วงจร node (แผ่นข้างท่อ)', name: 'LM2596 + จอ (ตั้ง 5.0V)', desc: 'แปลง 12V → 5V ให้เซอร์โว, LD2410C และฮีตเตอร์ · IN+ ใช้เป็นจุดแยก 12V ไปพัดลม', size: '~66 × 36 มม.', c: 0x2c6e9f },
+    { k: 'cap', g: 'วงจร node (แผ่นข้างท่อ)', name: 'ตัวเก็บประจุ 10000 µF 35V', desc: 'คร่อมราง 5V กับ GND กันไฟตกตอนเซอร์โวกระชาก · ขาลบ (แถบขาว) ลง GND', size: 'Ø25 × 50 มม.', c: 0x2a2a2a },
+    { k: 'jack', g: 'วงจร node (แผ่นข้างท่อ)', name: 'แจ็ค DC ตัวเมีย (สายแดง/ดำ)', desc: 'สายแดง +12V เข้า LM2596 IN+ · สายดำเข้า IN−', size: '5.5 × 2.1 มม.', c: 0x222222 },
+    { k: 'ld', g: 'วงจร node (แผ่นข้างท่อ)', name: 'LD2410C (ตรวจคนในห้อง)', desc: 'ขอบบนแผ่น หันออกหาห้อง · OUT ขา 8, TX ขา 9, RX ขา 10 · ไฟ 5V', size: '22 × 16 มม.', c: 0x2f8f4e },
+    { k: 'adapter', g: 'ไฟ', name: 'อะแดปเตอร์ 12V 2A', desc: 'ไฟบ้านผ่านอะแดปเตอร์สำเร็จรูปเท่านั้น', size: '~80 × 50 × 35 มม.', c: 0x2b2f36 },
+    { k: 'gw', g: 'อีกจุดในห้อง', name: 'gateway (ESP32-S3 + SCD40 + BH1750)', desc: 'คนละบอร์ด วางที่อื่นในห้อง · ไฟ USB · รับจาก node ทาง ESP-NOW แล้วส่ง MQTT', size: 'บอร์ดทดลอง 165 × 55 มม.', c: 0x7a5cc4 }
+  ];
+  var byKey = {};
+  PARTS.forEach(function (p) { p.meshes = []; byKey[p.k] = p; });
+
+  var view = document.getElementById('view');
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(38, 1, 0.05, 80);
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  view.appendChild(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.75));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(-4, 8, 5); scene.add(sun);
+  var fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(5, 3, -4); scene.add(fill);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.autoRotateSpeed = 1.0;
+  controls.maxPolarAngle = Math.PI * 0.52; controls.minDistance = 0.8; controls.maxDistance = 16;
+  var grid = new THREE.GridHelper(8, 8, 0x8a97a5, 0x8a97a5);
+  grid.material.transparent = true; grid.material.opacity = 0.25; scene.add(grid);
+
+  var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+  function mat(color, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.6, metalness: 0.05 }, extra || {})); }
+  function reg(key, m, parent) { (parent || scene).add(m); m.userData.part = key; byKey[key].meshes.push(m); return m; }
+  function box(key, w, h, d, x, y, z, color, extra, parent) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color == null ? byKey[key].c : color, extra)); m.position.set(x, y, z); return reg(key, m, parent);
+  }
+  function cyl(key, r, h, x, y, z, color, extra, parent, open, seg) {
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 32, 1, !!open), mat(color == null ? byKey[key].c : color, extra)); m.position.set(x, y, z); return reg(key, m, parent);
+  }
+  function ring(key, r, t, x, y, z, color, parent) {
+    var m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 48), mat(color == null ? byKey[key].c : color)); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); return reg(key, m, parent);
+  }
+  function rod(key, a, b, r, color) {
+    var len = a.distanceTo(b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat(color == null ? byKey[key].c : color));
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
+    return reg(key, m);
+  }
+  function canvasTex(w, h, draw) { var cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t; }
+
+  // ------------------------------------------------------------------ trap body
+  var R = 0.6, FY = 2.75, BOT = FY + 0.125, TOP = BOT + 2.5;
+  var glass = { transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, roughness: 0.1 };
+  cyl('tube', R, TOP - BOT, 0, (TOP + BOT) / 2, 0, null, glass, null, true, 48);
+  ring('tube', R, 0.008, 0, TOP, 0, 0x8a97a5); ring('tube', R, 0.008, 0, BOT, 0, 0x8a97a5);
+
+  // flap: hinge on the -x edge, rotates about z
+  var hinge = new THREE.Group(); hinge.position.set(-R, TOP + 0.015, 0); scene.add(hinge);
+  cyl('flap', R + 0.03, 0.02, R + 0.03, 0, 0, null, { transparent: true, opacity: 0.55, roughness: 0.15 }, hinge);
+  cyl('flap', 0.012, 0.4, 0, 0, 0, 0x8a96a3, { metalness: 0.6 }, hinge).rotation.x = Math.PI / 2;
+  // servo beside the hinge, shaft along z
+  var SZ = -R - 0.21;
+  box('servo', 0.4, 0.2, 0.38, -R + 0.12, TOP - 0.06, SZ);
+  box('servo', 0.54, 0.03, 0.2, -R + 0.12, TOP - 0.05, SZ + 0.0, 0x24589f);   // mounting ears
+  cyl('servo', 0.03, 0.06, -R, TOP + 0.015, SZ + 0.2, 0xf2f2f2, null, null, false, 16).rotation.x = Math.PI / 2;
+  var horn = new THREE.Group(); horn.position.set(0, 0, -0.18); hinge.add(horn);
+  box('servo', 0.32, 0.03, 0.02, 0.16, 0, 0, 0xf2f2f2, null, horn);
+
+  // heater film + foil + DS18B20 on the inner back wall
+  var HY = TOP - 0.38, HZ = -R + 0.03;
+  box('heater', 0.7, 0.35, 0.004, 0, HY, HZ - 0.008, 0xc8ced4, { metalness: 0.8, roughness: 0.35 });
+  var film = box('heater', 0.39, 0.12, 0.008, 0, HY, HZ);
+  var probe = cyl('probe', 0.03, 0.5, 0.05, HY + 0.02, HZ + 0.035, null, { metalness: 0.75, roughness: 0.3 }, null, false, 16); probe.rotation.z = Math.PI / 2;
+  box('probe', 0.06, 0.1, 0.004, 0.05, HY + 0.02, HZ + 0.07, 0x22272d);   // tape over the probe
+
+  // mic side pocket on +x, high up
+  var MY = TOP - 0.42;
+  var pocket = cyl('mic', 0.1, 0.16, R + 0.08, MY, 0, 0xb9c4cf, { transparent: true, opacity: 0.6, side: THREE.DoubleSide }, null, true, 24); pocket.rotation.z = Math.PI / 2;
+  var foam = cyl('mic', 0.095, 0.025, R - 0.005, MY, 0, 0x5d6670, null, null, false, 24); foam.rotation.z = Math.PI / 2;
+  box('mic', 0.02, 0.14, 0.14, R + 0.14, MY, 0, null);
+
+  // fan under the pipe
+  box('fan', 1.2, 0.25, 1.2, 0, FY, 0, null, { transparent: true, opacity: 0.55 });
+  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (s) { cyl('fan', 0.03, 0.26, s[0] * 0.525, FY, s[1] * 0.525, 0x9aa4ae); });
+  var blades = new THREE.Group(); blades.position.set(0, FY, 0); scene.add(blades);
+  for (var b = 0; b < 9; b++) {
+    var arm = new THREE.Group(); arm.rotation.y = b * (Math.PI * 2 / 9);
+    var bl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.015, 0.13), mat(0x1c1f23)); bl.position.x = 0.32; bl.rotation.x = 0.45;
+    arm.add(bl); blades.add(arm); bl.userData.part = 'fan'; byKey.fan.meshes.push(bl);
+  }
+  var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 24), mat(0x1c1f23)); hub.userData.part = 'fan'; byKey.fan.meshes.push(hub); blades.add(hub);
+  var GY = FY - 0.15;
+  ring('guard', 0.55, 0.006, 0, GY, 0); ring('guard', 0.36, 0.006, 0, GY, 0); ring('guard', 0.18, 0.006, 0, GY, 0);
+  box('guard', 1.12, 0.01, 0.014, 0, GY, 0); box('guard', 0.014, 0.01, 1.12, 0, GY, 0);
+
+  // bag
+  var bagTex = canvasTex(128, 128, function (g) {
+    g.strokeStyle = '#46525f'; g.lineWidth = 2;
+    for (var i = 0; i <= 128; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }
+  });
+  bagTex.wrapS = bagTex.wrapT = THREE.RepeatWrapping; bagTex.repeat.set(14, 6);
+  var bagMat = { map: bagTex, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false };
+  var BAGTOP = GY - 0.02, BAGH = 2.0;
+  var bagBody = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.48, BAGH, 32, 1, true), mat(0xdfe6ee, bagMat)); bagBody.position.set(0, BAGTOP - BAGH / 2, 0); reg('bag', bagBody);
+  var bagEnd = new THREE.Mesh(new THREE.CircleGeometry(0.48, 32), mat(0xdfe6ee, bagMat)); bagEnd.rotation.x = -Math.PI / 2; bagEnd.position.set(0, BAGTOP - BAGH, 0); reg('bag', bagEnd);
+  ring('bag', 0.63, 0.015, 0, BAGTOP - 0.04, 0, 0xb0bac4);
+
+  // stand
+  var CY = BOT + 0.3;
+  ring('stand', R + 0.03, 0.025, 0, CY, 0);
+  [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4].forEach(function (a) {
+    var c = Math.cos(a), s = Math.sin(a);
+    rod('stand', V((R + 0.03) * c, CY, (R + 0.03) * s), V(1.35 * c, 0.04, 1.35 * s), 0.03);
+    cyl('stand', 0.06, 0.04, 1.35 * c, 0.02, 1.35 * s, 0x2b2f36);
+  });
+
+  // yeast bottle + CO2 line into the +z wall near the top
+  var YB = V(2.0, 0, -1.7);
+  cyl('co2', 0.45, 0.04, YB.x, 0.02, YB.z, 0x8a96a3);
+  cyl('co2', 0.42, 2.6, YB.x, 1.34, YB.z, 0xe9d9a6, { transparent: true, opacity: 0.6 });
+  cyl('co2', 0.42, 1.5, YB.x, 0.79, YB.z, 0xc9a54a, { transparent: true, opacity: 0.85 });
+  cyl('co2', 0.17, 0.12, YB.x, 2.7, YB.z, 0x8c7b4f);
+  var co2In = V(0.3, TOP - 0.2, -Math.sqrt(R * R - 0.09));
+  var co2Curve = new THREE.CatmullRomCurve3([V(YB.x, 2.76, YB.z), V(YB.x - 0.1, 3.6, YB.z + 0.1), V(1.1, TOP + 0.2, -1.1), V(0.5, TOP - 0.05, -0.75), co2In]);
+  reg('co2', new THREE.Mesh(new THREE.TubeGeometry(co2Curve, 64, 0.03, 8, false), mat(0xd7dce1, { transparent: true, opacity: 0.85 })));
+
+  // ------------------------------------------------------------------ electronics panel on the -x side
+  var PX = -R - 0.3, PY = 4.15, PH = 1.9, PW = 2.0;
+  box('panel', 0.03, PH, PW, PX, PY, 0, null, { transparent: true, opacity: 0.9 });
+  [3.45, 4.85].forEach(function (y) {
+    ring('panel', R + 0.012, 0.012, 0, y, 0, 0x30353c);
+    box('panel', 0.3, 0.06, 0.06, -R - 0.15, y, 0.5, 0x7d8894); box('panel', 0.3, 0.06, 0.06, -R - 0.15, y, -0.5, 0x7d8894);
+  });
+  var F = PX - 0.015;           // outer face of the panel (things stick out toward -x)
+
+  // breadboard + ESP32
+  var BBY = 4.55;
+  var bbTex = canvasTex(330, 110, function (g, w, h) {
+    g.fillStyle = '#f2f1ea'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#d23a2e'; g.fillRect(4, 4, w - 8, 2); g.fillRect(4, h - 6, w - 8, 2);
+    g.fillStyle = '#2f6fe0'; g.fillRect(4, 14, w - 8, 2); g.fillRect(4, h - 16, w - 8, 2);
+    g.fillStyle = '#c9c6b8'; g.fillRect(0, h / 2 - 3, w, 6);
+    g.fillStyle = '#5c5a52';
+    for (var x = 10; x < w - 6; x += 6) { for (var y = 24; y < h - 24; y += 6) { if (Math.abs(y - h / 2) > 5) g.fillRect(x, y, 2, 2); } g.fillRect(x, 8, 2, 2); g.fillRect(x, h - 10, 2, 2); }
+  });
+  var bb = box('bb', 0.1, 0.55, 1.65, F - 0.05, BBY, 0, 0xf2f1ea);
+  var bbFace = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.55), new THREE.MeshStandardMaterial({ map: bbTex, roughness: 0.8 }));
+  bbFace.rotation.y = -Math.PI / 2; bbFace.position.set(F - 0.101, BBY, 0); reg('bb', bbFace);
+  var EX = F - 0.13;
+  box('esp', 0.04, 0.26, 0.69, EX, BBY + 0.02, -0.38);
+  box('esp', 0.03, 0.18, 0.25, EX - 0.035, BBY + 0.02, -0.56, 0xb9c0c6, { metalness: 0.8, roughness: 0.3 });   // RF can
+  box('esp', 0.035, 0.06, 0.08, EX - 0.03, BBY + 0.02, -0.05, 0xb9c0c6, { metalness: 0.7 });                   // USB-C
+  box('esp', 0.03, 0.03, 0.03, EX - 0.035, BBY + 0.1, -0.2, 0xff4d4d, { emissive: 0xff2020, emissiveIntensity: 0.6 });   // power LED
+  // MOSFETs (heater = #1, fan = #2) + resistors
+  var MOS = [{ z: 0.35, name: '#1 ฮีตเตอร์' }, { z: 0.6, name: '#2 พัดลม' }];
+  MOS.forEach(function (m) {
+    box('mos', 0.045, 0.1, 0.1, F - 0.13, BBY - 0.08, m.z);
+    box('mos', 0.015, 0.14, 0.1, F - 0.108, BBY - 0.05, m.z, 0xc0c6ca, { metalness: 0.85, roughness: 0.3 });
+  });
+  [[0.2, BBY + 0.18], [0.47, BBY + 0.18], [0.72, BBY + 0.18]].forEach(function (p) {
+    var r = cyl('mos', 0.012, 0.07, F - 0.12, p[1], p[0], 0xd8c39a, null, null, false, 10); r.rotation.x = Math.PI / 2;
+  });
+
+  // LM2596 with display, capacitor, DC jack on the lower half
+  var LMY = 3.65;
+  box('lm', 0.03, 0.36, 0.66, F - 0.05, LMY, -0.45);
+  var lmTex = canvasTex(160, 64, function (g, w, h) {
+    g.fillStyle = '#101214'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ff3b30'; g.font = 'bold 44px ui-monospace, Menlo, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('5.00', w / 2, h / 2 + 2);
+  });
+  var disp = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.09), new THREE.MeshBasicMaterial({ map: lmTex }));
+  disp.rotation.y = -Math.PI / 2; disp.position.set(F - 0.091, LMY + 0.06, -0.52); reg('lm', disp);
+  box('lm', 0.05, 0.12, 0.26, F - 0.09 + 0.024, LMY + 0.06, -0.52, 0x15171a);
+  cyl('lm', 0.06, 0.08, F - 0.1, LMY - 0.08, -0.25, 0x30353c, null, null, false, 20).rotation.z = Math.PI / 2;   // inductor
+  box('lm', 0.04, 0.08, 0.06, F - 0.08, LMY + 0.1, -0.24, 0x2563b8);   // trimpot
+  [-0.72, -0.18].forEach(function (z) { box('lm', 0.05, 0.12, 0.08, F - 0.08, LMY - 0.1, z, 0x2f8f4e); });   // screw terminals
+  var cap = cyl('cap', 0.125, 0.5, F - 0.14, LMY + 0.02, 0.2, null, null, null, false, 24); cap.rotation.z = Math.PI / 2;
+  box('cap', 0.5, 0.06, 0.02, F - 0.14, LMY + 0.02, 0.2 - 0.12, 0xf2f2f2).rotation.set(0, 0, 0);
+  var jk = cyl('jack', 0.05, 0.16, F - 0.09, LMY - 0.05, 0.72, null, null, null, false, 16); jk.rotation.z = Math.PI / 2;
+
+  // LD2410C on the top edge, facing the room (-x)
+  var LDY = PY + PH / 2 + 0.1;
+  box('ld', 0.02, 0.16, 0.22, F - 0.03, LDY, 0.6);
+  box('ld', 0.025, 0.1, 0.06, F - 0.045, LDY, 0.54, 0xd4a93a, { metalness: 0.7 });
+  box('ld', 0.025, 0.1, 0.06, F - 0.045, LDY, 0.66, 0xd4a93a, { metalness: 0.7 });
+  box('ld', 0.06, 0.04, 0.24, F + 0.0, LDY - 0.1, 0.6, 0x5d6670);   // foam strip under it
+
+  // adapter on the floor
+  box('adapter', 0.8, 0.35, 0.5, -2.0, 0.18, 1.3);
+
+  // gateway elsewhere in the room, on a little shelf
+  var GWP = V(3.0, 2.2, 2.6);
+  box('gw', 1.4, 0.06, 1.0, GWP.x, GWP.y - 0.06, GWP.z, 0xb08a60);
+  box('gw', 1.65, 0.1, 0.55, GWP.x, GWP.y + 0.02, GWP.z, 0xf2f1ea);
+  box('gw', 0.69, 0.04, 0.26, GWP.x - 0.4, GWP.y + 0.09, GWP.z, 0x1b4d8c);
+  box('gw', 0.25, 0.03, 0.18, GWP.x + 0.15, GWP.y + 0.085, GWP.z - 0.1, 0x2f8f4e);   // SCD40
+  box('gw', 0.18, 0.03, 0.14, GWP.x + 0.5, GWP.y + 0.085, GWP.z + 0.1, 0x2563b8);   // BH1750
+  var link = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(EX, BBY + 0.1, -0.56), V(0.2, 5.6, -1.2), V(GWP.x - 0.4, GWP.y + 0.2, GWP.z)]),
+    new THREE.LineDashedMaterial({ color: 0x7a5cc4, dashSize: 0.12, gapSize: 0.08 }));
+  link.computeLineDistances(); scene.add(link);
+
+  // ------------------------------------------------------------------ cables
+  var wires = new THREE.Group(); scene.add(wires);
+  function cable(key, pts, color, r) {
+    var curve = new THREE.CatmullRomCurve3(pts);
+    var m = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, pts.length * 16), r || 0.012, 6, false), mat(color));
+    m.userData.part = key; m.userData.wire = true; wires.add(m); byKey[key].meshes.push(m); return m;
+  }
+  var OUT = F - 0.2;   // a little in front of the panel
+  // servo: 3 wires from the breadboard up to the servo
+  cable('servo', [V(F - 0.12, BBY + 0.2, -0.2), V(OUT, BBY + 0.45, -0.4), V(-R - 0.1, TOP - 0.3, SZ + 0.05), V(-R + 0.12, TOP - 0.1, SZ - 0.19)], 0xe08a1e, 0.016);
+  // fan: 4 wires from the fan corner up the panel to MOSFET #2 / TACH
+  cable('fan', [V(-0.55, FY, 0.55), V(-0.75, FY + 0.15, 0.7), V(OUT, 3.3, 0.85), V(OUT, BBY - 0.25, 0.75), V(F - 0.12, BBY - 0.1, 0.62)], 0x1c1f23, 0.016);
+  // fan +12V straight from the jack / LM2596 IN+ (never through the breadboard)
+  cable('jack', [V(F - 0.08, LMY - 0.1, -0.72), V(OUT - 0.05, 3.35, -0.2), V(OUT - 0.05, 3.25, 0.7), V(-0.75, FY + 0.12, 0.62), V(-0.55, FY + 0.05, 0.55)], 0xd23a2e, 0.01);
+  // heater: around the back of the tube into a small hole near the film
+  var hole = V(-0.3, HY, -Math.sqrt(R * R - 0.09));
+  cable('heater', [V(F - 0.12, BBY - 0.12, 0.35), V(OUT, BBY - 0.2, -0.3), V(-R - 0.15, HY + 0.05, -0.85), V(-0.55, HY, -0.6), hole, V(-0.2, HY, HZ + 0.01)], 0xd98c1f, 0.012);
+  cable('probe', [V(F - 0.12, BBY + 0.05, 0.05), V(OUT, BBY + 0.3, -0.35), V(-R - 0.12, HY + 0.12, -0.9), V(-0.5, HY + 0.08, -0.65), V(hole.x, HY + 0.04, hole.z), V(-0.2, HY + 0.02, HZ + 0.035)], 0x9aa4ae, 0.012);
+  // mic: over the front of the tube to the pocket on +x
+  cable('mic', [V(F - 0.12, BBY + 0.1, -0.15), V(OUT, BBY + 0.5, 0.2), V(-0.5, MY + 0.15, 0.7), V(0.4, MY + 0.1, 0.72), V(R + 0.2, MY, 0.25), V(R + 0.16, MY, 0.06)], 0x1d9e75, 0.014);
+  // LD2410C: short run down to the breadboard
+  cable('ld', [V(F - 0.04, LDY - 0.05, 0.62), V(OUT + 0.05, LDY - 0.15, 0.5), V(F - 0.12, BBY + 0.22, 0.12)], 0x7b5cd6, 0.012);
+  // power: adapter -> jack, jack -> LM2596 IN, LM2596 OUT -> 5 V rail, cap across the rail
+  cable('adapter', [V(-1.6, 0.2, 1.3), V(-1.4, 1.2, 1.25), V(-1.25, 3.0, 1.0), V(OUT, LMY - 0.1, 0.9), V(F - 0.09, LMY - 0.05, 0.8)], 0x2b2f36, 0.018);
+  cable('jack', [V(F - 0.09, LMY - 0.05, 0.64), V(OUT + 0.05, LMY - 0.2, 0.0), V(F - 0.08, LMY - 0.12, -0.74)], 0xd23a2e, 0.01);
+  cable('lm', [V(F - 0.08, LMY - 0.12, -0.18), V(OUT + 0.04, LMY + 0.35, -0.1), V(F - 0.12, BBY - 0.26, -0.1)], 0xd94f8a, 0.012);
+  cable('cap', [V(F - 0.14, LMY + 0.02, 0.45), V(OUT + 0.08, LMY + 0.4, 0.4), V(F - 0.12, BBY - 0.26, 0.3)], 0x59605c, 0.008);
+
+  // ------------------------------------------------------------------ airflow + a mosquito
+  var flow = [];
+  for (var f = 0; f < 16; f++) {
+    var sp = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), new THREE.MeshBasicMaterial({ color: 0x2f7fe8, transparent: true, opacity: 0.8 }));
+    var ang = Math.random() * Math.PI * 2, rr = Math.random() * 0.4;
+    sp.userData = { t: f / 16, x: Math.cos(ang) * rr, z: Math.sin(ang) * rr }; sp.visible = false; scene.add(sp); flow.push(sp);
+  }
+  var mozzie = new THREE.Group(); scene.add(mozzie);
+  mozzie.add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: 0x111111 })));
+  var w1 = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.03), new THREE.MeshBasicMaterial({ color: 0x9aa4ae, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+  w1.position.x = 0.05; var w2 = w1.clone(); w2.position.x = -0.05; mozzie.add(w1, w2);
+  mozzie.visible = false;
+
+  // ------------------------------------------------------------------ labels
+  var LABELS = [
+    ['ESP32-S3 (node)', V(EX - 0.05, BBY + 0.2, -0.38)], ['IRLZ44N × 2', V(F - 0.15, BBY - 0.22, 0.48)], ['LM2596 5.0V', V(F - 0.1, LMY + 0.25, -0.45)],
+    ['10000µF', V(F - 0.2, LMY + 0.18, 0.2)], ['แจ็ค DC', V(F - 0.1, LMY - 0.2, 0.75)], ['LD2410C', V(F - 0.05, LDY + 0.15, 0.6)],
+    ['MG996R', V(-R + 0.12, TOP + 0.2, SZ)], ['ไมค์ INMP441', V(R + 0.2, MY + 0.2, 0)], ['ฮีตเตอร์ + DS18B20', V(0, HY + 0.25, HZ)],
+    ['Arctic P12 120 มม.', V(0.65, FY, 0.65)], ['ถุงตาข่าย', V(0.55, 1.5, 0.3)], ['ขวดยีสต์ CO₂', V(YB.x, 2.95, YB.z)],
+    ['อะแดปเตอร์ 12V', V(-2.0, 0.55, 1.3)], ['gateway + SCD40 + BH1750', V(GWP.x, GWP.y + 0.35, GWP.z)]
+  ].map(function (l) { var el = document.createElement('div'); el.className = 'lbl'; el.textContent = l[0]; view.appendChild(el); return { el: el, p: l[1] }; });
+  var showLabels = true;
+  // hide a label when something solid sits between the camera and its point (see-through parts don't count)
+  var occRay = new THREE.Raycaster(), occList = null, SEE_THROUGH = { tube: 1, bag: 1, flap: 1 };
+  function hiddenBehind(p) {
+    if (!occList) occList = pickList.filter(function (m) { return !SEE_THROUGH[m.userData.part] && !m.userData.wire; });
+    var dir = p.clone().sub(camera.position), dist = dir.length();
+    occRay.set(camera.position, dir.normalize()); occRay.far = dist - 0.12;
+    return occRay.intersectObjects(occList, false).length > 0;
+  }
+  function placeLabels() {
+    var w = view.clientWidth, h = view.clientHeight, v = new THREE.Vector3();
+    LABELS.forEach(function (l) {
+      v.copy(l.p).project(camera);
+      var off = !showLabels || v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.05 || hiddenBehind(l.p);
+      l.el.hidden = off;
+      if (!off) l.el.style.transform = 'translate(' + Math.round((v.x + 1) / 2 * w - l.el.offsetWidth / 2) + 'px,' + Math.round((1 - v.y) / 2 * h - l.el.offsetHeight / 2) + 'px)';
+    });
+  }
+
+  // ------------------------------------------------------------------ state machine (same order and timing as node.ino, SUCKING shortened 10 s -> 4 s)
+  var state = 'LISTENING', since = 0, heaterOn = true, flapAngle = 0, spin = 0, spinV = 0, busy = false, temp = 36.2, t0 = performance.now();
+  var SEQ = [['OPENING', 400], ['SUCKING', 4000], ['CLOSING', 400], ['SETTLING', 1000], ['LISTENING', 0]];
+  var stateEls = Array.prototype.slice.call(document.querySelectorAll('#states li'));
+  var bCatch = document.getElementById('bCatch'), bHeat = document.getElementById('bHeat'), serial = document.getElementById('serial');
+  function setState(s) {
+    state = s; since = performance.now();
+    stateEls.forEach(function (el) { el.className = el.getAttribute('data-s') === s ? 'on' : ''; });
+    if (s === 'OPENING') logEvt('>>> MOSQUITO detected (mosq 0.93)  trap -> OPENING');
+    else if (s !== 'LISTENING') logEvt('trap -> ' + s);
+  }
+  var evt = '';
+  function logEvt(t) { evt = t; }
+  function runCatch() {
+    if (busy) return; busy = true; bCatch.disabled = true;
+    mozzie.visible = true; mozzie.position.set(0.9, TOP + 0.5, 0.5);
+    var i = 0;
+    (function next() {
+      setState(SEQ[i][0]);
+      if (SEQ[i][1]) { var d = SEQ[i][1]; i++; setTimeout(next, d); }
+      else { busy = false; bCatch.disabled = false; evt = ''; }
+    })();
+  }
+  bCatch.onclick = runCatch;
+  bHeat.onclick = function () { heaterOn = !heaterOn; bHeat.setAttribute('aria-pressed', String(heaterOn)); };
+  document.getElementById('bWires').onclick = function () { wires.visible = !wires.visible; this.setAttribute('aria-pressed', String(wires.visible)); };
+  document.getElementById('bLabels').onclick = function () { showLabels = !showLabels; this.setAttribute('aria-pressed', String(showLabels)); };
+  var bRot = document.getElementById('bRot');
+  bRot.onclick = function () { controls.autoRotate = !controls.autoRotate; bRot.setAttribute('aria-pressed', String(controls.autoRotate)); };
+  renderer.domElement.addEventListener('pointerdown', function () { if (controls.autoRotate) { controls.autoRotate = false; bRot.setAttribute('aria-pressed', 'false'); } });
+
+  // camera presets with a short glide
+  var glide = null;
+  function goTo(pos, tgt) { glide = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: tgt, s: performance.now() }; }
+  var VIEW_ALL = [V(-6.6, 5.6, 6.8), V(0.4, 3.0, 0)], VIEW_BOX = [V(-3.4, 4.6, 1.4), V(F, 4.2, 0)];
+  document.getElementById('bAll').onclick = function () { goTo(VIEW_ALL[0], VIEW_ALL[1]); };
+  document.getElementById('bBox').onclick = function () { goTo(VIEW_BOX[0], VIEW_BOX[1]); };
+  camera.position.copy(VIEW_ALL[0]); controls.target.copy(VIEW_ALL[1]);
+
+  // ------------------------------------------------------------------ parts list, highlight, tooltip
+  var list = document.getElementById('parts'), active = null, hover = null, lastGroup = '';
+  PARTS.forEach(function (p) {
+    if (p.g !== lastGroup) { var gh = document.createElement('div'); gh.className = 'grp'; gh.textContent = p.g; list.appendChild(gh); lastGroup = p.g; }
+    var el = document.createElement('button'); el.type = 'button'; el.className = 'part'; el.setAttribute('aria-pressed', 'false');
+    var dot = document.createElement('i'); dot.className = 'dot'; dot.style.background = '#' + p.c.toString(16).padStart(6, '0');
+    var tx = document.createElement('div'), bb2 = document.createElement('b'), sp2 = document.createElement('span');
+    bb2.textContent = p.name; sp2.textContent = p.desc + ' · ' + p.size; tx.append(bb2, sp2); el.append(dot, tx);
+    el.onclick = function () { active = active === p.k ? null : p.k; refresh(); };
+    p.el = el; list.appendChild(el);
+  });
+  function refresh() {
+    PARTS.forEach(function (p) {
+      p.el.setAttribute('aria-pressed', String(active === p.k));
+      var on = (hover || active) === p.k;
+      p.meshes.forEach(function (m) {
+        if (!m.material || !m.material.emissive || m === film) return;
+        m.material.emissive.setHex(on ? 0xffffff : 0x000000); m.material.emissiveIntensity = on ? 0.5 : 0;
+      });
+    });
+  }
+  var pickList = [];
+  PARTS.forEach(function (p) { p.meshes.forEach(function (m) { pickList.push(m); }); });
+  var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  var tip = document.getElementById('tip'), tipB = tip.querySelector('b'), tipS = tip.querySelector('span'), tipU = tip.querySelector('u'), hideT = 0;
+  function pick(ev) {
+    var r = renderer.domElement.getBoundingClientRect();
+    ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    var hits = ray.intersectObjects(pickList.filter(function (m) { return !m.userData.wire || wires.visible; }), false), found = null;
+    for (var i = 0; i < hits.length; i++) { var k = hits[i].object.userData.part; if (k !== 'tube' && k !== 'bag' && k !== 'panel') { found = k; break; } }
+    if (!found && hits.length) found = hits[0].object.userData.part;
+    return { part: found, x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width, h: r.height };
+  }
+  function clearTip() { if (hover !== null) { hover = null; refresh(); } tip.hidden = true; renderer.domElement.style.cursor = ''; }
+  function showTip(res) {
+    if (!res.part) { clearTip(); return; }
+    if (res.part !== hover) { hover = res.part; refresh(); }
+    var p = byKey[res.part]; tipB.textContent = p.name; tipS.textContent = p.desc; tipU.textContent = 'ขนาด ' + p.size;
+    tip.hidden = false; renderer.domElement.style.cursor = 'pointer';
+    var tw = tip.offsetWidth, th = tip.offsetHeight, x = res.x + 14, y = res.y + 14;
+    if (x + tw > res.w - 6) x = Math.max(6, res.x - tw - 14);
+    if (y + th > res.h - 6) y = Math.max(6, res.y - th - 14);
+    tip.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }
+  renderer.domElement.addEventListener('pointermove', function (ev) { if (ev.buttons) { clearTip(); return; } showTip(pick(ev)); });
+  renderer.domElement.addEventListener('pointerdown', function (ev) { if (ev.pointerType === 'touch') { clearTimeout(hideT); showTip(pick(ev)); } });
+  renderer.domElement.addEventListener('pointerup', function (ev) { if (ev.pointerType === 'touch') { clearTimeout(hideT); hideT = setTimeout(clearTip, 3500); } });
+  renderer.domElement.addEventListener('pointerleave', function (ev) { if (ev.pointerType !== 'touch') clearTip(); });
+
+  function resize() { var w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  window.addEventListener('resize', resize); resize();
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(view);
+  var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------ loop
+  var lastLog = 0;
+  setState('LISTENING');
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (glide) {
+      var k = Math.min(1, (now - glide.s) / 700), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      camera.position.lerpVectors(glide.p0, glide.p1, e); controls.target.lerpVectors(glide.t0, glide.t1, e);
+      if (k >= 1) glide = null;
+    }
+    var open = state === 'OPENING' || state === 'SUCKING';
+    var fanOn = state === 'SUCKING' || state === 'CLOSING';
+    var openTarget = open ? (90 - 10) * Math.PI / 180 : 0;   // 170 deg closed -> 90 deg open = 80 deg swing
+    flapAngle += (openTarget - flapAngle) * 0.18; hinge.rotation.z = flapAngle;
+    spinV += ((fanOn ? 0.55 : 0) - spinV) * (fanOn ? 0.08 : 0.03); spin += reduced ? spinV * 0.2 : spinV; blades.rotation.y = spin;
+    flow.forEach(function (s) {
+      s.visible = fanOn;
+      if (fanOn) { var d = s.userData; d.t = (d.t + 0.007) % 1; s.position.set(d.x, TOP + 0.35 - d.t * (TOP + 0.35 - (BAGTOP - 1.6)), d.z); }
+    });
+    if (mozzie.visible) {
+      var ms = now - since;
+      if (state === 'OPENING' || state === 'LISTENING') { mozzie.position.lerp(V(0.15, TOP + 0.3, 0.1), 0.04); }
+      else if (state === 'SUCKING') { mozzie.position.lerp(V(0.05, BAGTOP - 1.85, 0.05), Math.min(0.08, 0.01 + ms / 40000)); }
+      w1.rotation.y = w2.rotation.y = Math.sin(now / 15) * 0.8;
+      if (state === 'LISTENING' && !busy) mozzie.visible = false;
+    }
+    // heater: 35-37 C band, cut while sucking is not needed (node keeps the lure running)
+    var dt = 1 / 60;
+    if (heaterOn) temp += (temp < 35 ? 0.6 : (temp > 37 ? -0.3 : 0.05 * Math.sin(now / 1500))) * dt; else temp += (24 - temp) * 0.004 * dt * 60;
+    var glow = heaterOn ? 0.35 + 0.25 * Math.sin(now / 400) : 0;
+    film.material.emissive.setHex(0xff6a00); film.material.emissiveIntensity = Math.max(0, glow);
+    if (now - lastLog > 500) {
+      lastLog = now;
+      var secs = ((now - t0) / 1000).toFixed(1);
+      var line = '[' + ('       ' + secs).slice(-7) + 's] ' + (state + '         ').slice(0, 9) + '  ' + (open ? 'mosq 0.93 (max 0.97)' : 'mosq 0.03 (max 0.08)') +
+        '  ' + (fanOn ? '-31.4' : '-58.6') + ' dBFS  ' + temp.toFixed(1) + ' C  heater ' + (heaterOn ? 'ON ' : 'OFF') +
+        '  fan ' + ('    ' + (fanOn ? 1720 : 0)).slice(-4) + ' rpm  person YES  gw OK   41/41  drop 0';
+      serial.textContent = (evt ? evt + '\n' : '') + line;
+    }
+    controls.update(); renderer.render(scene, camera); placeLabels();
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
