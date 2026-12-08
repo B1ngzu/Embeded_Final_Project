@@ -1,181 +1,151 @@
-# MozTrap: Handoff งาน Node + AI (สถานะ ณ 6 ธ.ค. 2026 บ่าย)
+# MozTrap: Handoff งาน Node + AI (สถานะ ณ 8 ธ.ค. 2026 วันพรีเซนต์ final)
 
-> สำหรับ Claude Code หรือเพื่อนในทีมที่จะทำต่อ — อ่านไฟล์นี้ก่อน แล้วอ่าน `docs/HANDOFF.md` (ของ Chawanwat), `docs/AI_TESTING.md`, `docs/HEATER_WIRING.md` และ `ai/audio/README.md` ประกอบ
+> สำหรับเพื่อนในทีมหรือ Claude Code ที่จะเขียน docs / รายงานต่อ อ่านไฟล์นี้ก่อน แล้วอ่าน `docs/HANDOFF.md` (ของ Chawanwat), `docs/AI_TESTING.md`, `docs/HEATER_WIRING.md` และ `ai/audio/README.md` ประกอบ
 
 ## ผู้ใช้และกฎการทำงาน
 
-- ผู้ใช้คือ **Ken (นภา, GitHub `B1ngzu`)** — Embedded Developer ฝั่ง **Sensor Node + AI** รับผิดชอบ E1 (RTOS), E2 (ISR), E7 (on-device AI) และ AI ปิด loop (M4)
-- ตอบ**ภาษาไทย สั้น ตรงประเด็น** ศัพท์เทคนิคใช้อังกฤษ · เรียกบอร์ดว่า **บอร์ด node / บอร์ด gateway** (ไม่ใช่ A / B)
+- ผู้ใช้คือ **Ken (นภา, GitHub `B1ngzu`)** — Embedded Developer ฝั่ง **Sensor Node + AI**: ต่อวงจร node, เขียน test sketch, โค้ด node และเทรนโมเดล · รับผิดชอบ E1 (RTOS), E2 (ISR), E7 (on-device AI) และ AI ปิด loop (M4)
+- ตอบ**ภาษาไทย สั้น ตรงประเด็น** ศัพท์เทคนิคใช้อังกฤษ · เรียกบอร์ดว่า **บอร์ด node / บอร์ด gateway**
 - **ห้ามอ่าน ส่ง หรือ commit** `.env` และ `*/secrets.h` — ใช้ `secrets.example.h` แทน
 - **commit / push เฉพาะเมื่อผู้ใช้สั่ง** ก่อน commit ทำ `docs/CHECKSHEET.md` ข้อ 8 ทุกครั้ง · **ห้ามใส่ `Co-Authored-By: Claude`** ใน commit
-- **เขียนโค้ด:** บอก assumption ก่อน, เขียนเท่าที่จำเป็น, แก้เฉพาะจุด, ตั้งเกณฑ์ที่ตรวจได้แล้ววนจนผ่าน
-- **ดีบัก:** repro ให้ได้ก่อน → หา fail path → พยายามล้มสมมติฐานก่อน → จดผลทุกรอบแล้วเทียบกัน
-- ผู้ใช้ต้องอธิบายโค้ดของตัวเองได้ตอน Q&A รายคน — อธิบายเหตุผลเป็นภาษาคนเสมอ
-- ไม่ต้องวางแผนให้รันทิ้งไว้ข้ามคืน (ผู้ใช้ไม่เสียบวงจรทิ้งไว้ตอนนอน)
-- เรื่องไฟฟ้า ผู้ใช้อยากได้คำตอบที่ยืนยันได้ว่าปลอดภัย: บอกว่าอะไรแน่นอน อะไรยังไม่รู้ และให้ขั้นทดสอบที่จับปัญหาได้ก่อนจ่ายไฟ
 
 ---
 
-## ⚠️ สิ่งที่ต้องรู้ก่อน
+## สรุปสถานะ
 
-1. **branch:** `main` มี AI (merge 29 พ.ย.) + test 4 ตัว + เอกสารแผ่นความร้อน (cherry-pick 5 ธ.ค.) · **control task (พัดลม / เซอร์โว / ฮีตเตอร์ / TACH ISR) + log แบบใหม่ + มุมเซอร์โว อยู่บน `node-control` เท่านั้น** ยังไม่ merge เข้า `main` (รอทดสอบ closed loop ครบ) · merge ได้แบบไม่มี conflict
-2. **ต้องมี `build_opt.h` ข้าง `.ino` ที่ใช้โมเดลเสมอ** — ปิด ESP-NN ถ้าหาย โมเดลจะตอบยุง 1.00 กับทุกอย่าง (ดู `ai/audio/README.md`)
-3. โมเดลอยู่ใน repo ที่ **`ai/audio/ei-moztrap-arduino-1.0.6.zip`** — ลงด้วย Add .ZIP Library
-4. **บอร์ด node ตอนนี้ (6 ธ.ค.) รัน `tests/scd40_test` อยู่** ไม่ใช่ `node/` — ก่อนทดสอบ closed loop ต้อง upload `node/` จาก `node-control` กลับ (compile ผ่านแล้ว)
-5. **บอร์ดเป็นรุ่นเลียนแบบ** (`ESP32-23 2022-V1.3`) ไม่ใช่ DevKitC-1 แท้: **ขา 5Vin เป็นไฟเข้าอย่างเดียว ไม่มีไฟ USB ออกมา** (มี pad `IN-OUT` ไว้บัดกรีเชื่อม) → เซอร์โวและ LD2410C ต้องใช้ 5 V จาก LM2596 · ดูเลขที่พิมพ์ข้างขาบนบอร์ดแทนการนับขา
+- โค้ดทั้งหมดอยู่ใน **`main`** แล้ว (PR #4 node-control, PR #5 LINE command) · `node-control` ไม่มีอะไรค้าง
+- **closed loop ทำงานบนบอร์ดจริงครบ:** ได้ยินยุง → เปิดฝา → พัดลมดูด → ปิดฝา → กลับไปฟัง และส่ง event ขึ้น dashboard
+- ยังไม่ได้ทดสอบกับยุงจริง (ใช้เสียงยุงจากมือถือ) · field test 24 ชม. และ failure test F1–F5 ยังไม่มีผลบันทึก
 
 ---
 
-## สถานะงาน (5 ขั้นตามแผน TinyML ของทีม)
+## ฮาร์ดแวร์ node (ล่าสุด)
 
-| ขั้น | งาน | สถานะ |
+| ชิ้น | ขา ESP32-S3 | ไฟ / หมายเหตุ |
 |---|---|---|
-| 1 | FFT baseline | ✅ `tests/fft_test` |
-| 2 | เก็บ dataset | 🔶 ข้อมูลสาธารณะ + Noise จากมือถือ · ยังไม่ได้อัดผ่าน INMP441 · เสียงยุงยังน้อย (~3 นาที) |
-| 3 | เทรน Edge Impulse | ✅ v1.0.6 ใช้งานได้บนบอร์ด (หลังปิด ESP-NN) |
-| 4 | ฝังโมเดลลง node | 🔶 ฟัง + AI + ส่ง `EV_DETECT` ✅ · control task บูตและรันบนบอร์ดแล้ว (ฮีตเตอร์สั่ง ON ตามอุณหภูมิจริง, เห็น state วน `CLOSING → SETTLING → LISTENING` 1 ครั้ง) · **ยังไม่ได้ทดสอบ closed loop ครบรอบกับพัดลม/เซอร์โว/ฮีตเตอร์จริงพร้อมกัน** |
-| 5 | วัดผลใส่รายงาน | ⬜ ตารางเปล่ารออยู่ใน `docs/AI_TESTING.md` ส่วน D |
+| INMP441 (ไมค์) | SCK 4 · WS 5 · SD 6 | 3V3 |
+| DS18B20 (อุณหภูมิแผ่นความร้อน) | 7 | 3V3 + pull-up |
+| LD2410C (radar คน) | OUT 8 · TX 9 · RX 10 | **5V จาก LM2596** (บอร์ดเลียนแบบไม่มี 5V ออก) · แสดงบน dashboard อย่างเดียว ไม่ได้คุมกับดัก |
+| พัดลม 4 ขา | PWM 15 (ผ่าน IRLZ44N ตัวที่ 2, open-drain, `FAN_PWM_INVERTED 1`) · TACH 16 (+4.7k ไป 3V3) | ขา 2 รับ **12V ตรงจากแจ็ค** · ขา 1 → GND |
+| เซอร์โว MG996R | 17 (50 Hz, 500–2500 µs) | 5V จาก LM2596 |
+| แผ่นความร้อน | 18 → Gate IRLZ44N ตัวที่ 1 (+4.7k Gate→GND) | **5V จาก LM2596** (low-side switch) |
 
-### ทดสอบฮาร์ดแวร์ทีละชิ้น (5–6 ธ.ค.)
-
-| ชิ้น | ผล |
-|---|---|
-| AI + INMP441 | ✅ เงียบ ~0.02, dsp 28 + nn 66 ms, `drop 0` |
-| DS18B20 | ✅ อ่านค่าจริง |
-| เซอร์โว MG996R | ✅ ไฟจาก LM2596 · มุมฝาปิด 170° / เปิด 90° ใส่ใน `node.ino` แล้ว |
-| SCD40 | ✅ เจอที่ 0x62, CO₂ ~615 ppm, 25.6 °C, RH 48 % (ทดสอบบนขา 15/16 ของบอร์ด node) |
-| LM2596 | ✅ ตั้ง 5.0 V แล้ว (รุ่นมีจอ กดปุ่มสลับ IN/OUT) — **อย่าหมุนสกรูทองอีก** |
-| LD2410C | ✅ **ย้ายมาบอร์ด node** (OUT → 8, TX → 9, RX ← 10, VCC จากราง 5V) · `ld2410_test` อ่านระยะได้ · `node.ino` อ่าน OUT ด้วย interrupt แล้วส่ง `presence` ไป gateway → dashboard · มีควันขึ้น 1 ครั้งตอนจ่ายไฟครั้งแรก (สาเหตุยังไม่ยืนยัน สงสัยสาย OUT− ของ LM2596 หรือ VCC/GND สลับ) แต่โมดูลและ ESP32 ยังใช้ได้ · ก่อนจ่ายไฟให้วัดราง 5V และเช็กขั้วทุกครั้ง |
-| แผ่นความร้อน | ⬜ โค้ด + ผังพร้อม · **ต้องวัด R ของแผ่นก่อน** (ยังไม่รู้ว่าเป็นรุ่น 12 V) |
-| พัดลม | ⬜ ยังไม่ได้ต่อ |
-| BH1750 | ⬜ ยังไม่ได้ทดสอบเลย |
+- **ไฟ:** อะแดปเตอร์ 12V 2A → แจ็ค → 12V ไปพัดลมขา 2 + ขา IN ของ LM2596 → 5V ไปเซอร์โว แผ่นความร้อน และ LD2410C · **GND ทุกตัวต่อร่วมกัน** · ESP32 ใช้ไฟจาก USB
+- **MOSFET ทำอะไร:** ตัวที่ 1 เปิด/ปิด GND ของแผ่นความร้อน (ESP32 จ่ายกระแสให้แผ่นเองไม่ไหว) · ตัวที่ 2 ดึงขา PWM ของพัดลมลง GND ตามจังหวะ PWM (สัญญาณจึงกลับด้าน)
+- บอร์ดทดลองมี 2 แผ่น ใช้บอร์ดละ 1 แผ่น · ผังสาย 3D ล่าสุด: `hardware/circuit-3d.html` (วงจร), `hardware/trap-3d.html` (ตัวกับดัก)
+- **gateway:** BH1750 (0x23) + SCD40 (0x62) บน I2C SDA 15 / SCL 16
 
 ---
 
-## ไฟล์ของงาน node + AI
+## `node/node.ino`
 
-| ไฟล์ | คืออะไร | สถานะ |
-|---|---|---|
-| `node/node.ino` + `build_opt.h` | firmware โหนด (ดูด้านล่าง) | ✅ AI ทดสอบแล้ว · control task 🔶 |
-| `ai/audio/` | โมเดล zip + วิธีลง | ✅ |
-| `tests/fft_test` | FFT → `peak_hz`, `mosq_ratio` | ✅ |
-| `tests/ei_test` + `build_opt.h` | โมเดลอย่างเดียว พิมพ์คะแนน + `dbfs` + `peak` | ⚠️ แก้แล้ว ยังไม่ได้รันหลังแก้ |
-| `tests/ei_selftest` | ให้โมเดลทายเสียงสังเคราะห์ (เงียบ/ซ่า/โทน) — **ใช้เช็กทุกครั้งที่ลงโมเดลใหม่** | ✅ ตัวนี้จับบั๊ก ESP-NN ได้ |
-| `tests/mic_diag` | ระดับเสียงก่อน/หลังฟิลเตอร์ 200 Hz ทุก 0.25 วิ | ✅ |
-| `tests/mic_record` + `tools/record_wav.py` | อัดเสียง 5 วิในบอร์ด → ส่ง base64 ที่ 115200 → WAV | ⚠️ ยังไม่ได้ทดสอบ |
-| `tests/servo_test` | พิมพ์มุม 0–180 หรือ pulse 500–2500 µs ใน Serial · บูตที่ 0° · เตือน BROWNOUT | ✅ ใช้หามุมฝาแล้ว |
-| `tests/scd40_test` | I2C scan + CO₂ / อุณหภูมิ / RH ทุก 5 วิ (ขา 15/16 แบบ gateway) | ✅ |
-| `tests/ld2410_test` | ขา OUT + แกะเฟรม UART (ระยะ/พลังงาน) ขา 17/18/8 แบบ gateway | ⬜ ยังไม่ได้รัน |
-| `tests/heater_test` | คุม 35–37 °C · ตัดที่ 40 °C / ไม่มีเซนเซอร์ · บูตปิด พิมพ์ `h` เพื่อเริ่ม · ตัดถ้าเปิด 90 วิแล้วไม่ขึ้น 1 °C | ⬜ ยังไม่ได้รัน |
-| `docs/HEATER_WIRING.md` + `docs/heater-wiring-3d.html` | ผังต่อแผ่นความร้อน + ขั้นทดสอบ A–D | |
-| `docs/AI_TESTING.md` | คู่มือทดสอบ A–D | |
-| `docs/OVERNIGHT_REPORT.md` | บันทึกการไล่หาบั๊ก 23–25 พ.ย. | |
-
-หน้า 3D วิธีต่อสาย (ลิงก์ claude.ai ส่วนตัวของ Ken ต้องกด Share ก่อนเพื่อนถึงจะเปิดได้): พัดลม, เซอร์โว, แผ่นความร้อน, LD2410C · ตัวแผ่นความร้อนอยู่ใน repo ที่ `docs/heater-wiring-3d.html`
-
-### `node/node.ino` (บน `node-control`)
-
-4 FreeRTOS task (บน `main` ยังมี 3 ตัว ไม่มี `control`) + ISR:
+### FreeRTOS: 4 task + 2 ISR
 
 | Task | Core | Prio | หน้าที่ |
 |---|---|---|---|
-| `audio` | 1 | 4 | I2S → **high-pass 200 Hz** (Butterworth อันดับ 4) → 16-bit × `GAIN` → stream buffer · dBFS ทุก 0.5 วิ |
-| `control` | 0 | 3 | state machine ฝา/พัดลม + ฮีตเตอร์ + อ่าน DS18B20 ทุก 1 วิ + RPM จาก TACH · prio สูงกว่า inference เพื่อให้ตัดฮีตเตอร์ได้ทันที |
-| `inference` | 1 | 2 | ทุก 0.5 วิ `run_classifier_continuous()` (slices = 2) → Mosquito > 0.8 สองครั้งติด = detect, cooldown 10 วิ → event group + queue · **นับเฉพาะตอน `BIT_LISTEN` set** (พัดลมเงียบ) |
-| `comms` | 0 | 1 | detect → `EV_DETECT` ทันที / ทุก 2 วิ telemetry · ACK + retry 3 ครั้ง · สลับ channel เมื่อหาย 5 ครั้งติด · พิมพ์บรรทัดสรุป |
+| `audio` | 1 | 4 | อ่าน I2S ไม่หยุด → high-pass 200 Hz → stream buffer · คำนวณ dBFS ทุก 0.5 วิ |
+| `control` | 0 | 3 | state machine ฝา/พัดลม + ฮีตเตอร์ + DS18B20 ทุก 1 วิ + rpm จาก TACH |
+| `inference` | 1 | 2 | ทุก 0.5 วิ `run_classifier_continuous()` → ถ้ายุง → event group + queue |
+| `comms` | 0 | 1 | ESP-NOW ไป gateway: detect ส่งทันที, telemetry ทุก 2 วิ, ACK + retry 3 ครั้ง |
 
-- **state machine** (`control`): `LISTENING` → เจอยุง → `OPENING` (เปิดฝา 400 ms) → `SUCKING` (พัดลม 100% 10 วิ) → `CLOSING` (ปิดฝาตอนพัดลมยังหมุน ยุงค้างในห้องดัก 400 ms) → `SETTLING` (พัดลมปิด รอ 1 วิ) → `LISTENING`
-- **event group `trapEvents`**: `BIT_LISTEN` (control set = เงียบพอให้นับผล) · `BIT_MOSQUITO` (inference set = เจอยุง)
-- **TACH ISR** `onTach()` นับขาลง (2 พัลส์/รอบ) → RPM ทุก 1 วิ · ดูดเกิน 3 วิแล้ว < 300 rpm → log `fan stall?`
-- **ฮีตเตอร์**: เปิด < 35 °C ปิด > 37 °C · **ปิดทันทีถ้าอ่าน DS18B20 ไม่ได้ หรือ ≥ 40 °C** · `LURE_DEFAULT_ON 1` จึงเปิดตั้งแต่บูต
-- **เซอร์โว:** `SERVO_CLOSED_US 2388` (~170°), `SERVO_OPEN_US 1500` (~90°) หาด้วย `servo_test` แล้ว · ตอนบูตแขนจะไปมุมปิดทันที
-- **พัดลม:** `FAN_PWM_INVERTED 1` = ต่อขา PWM ผ่าน IRLZ44N แบบ open-drain (ทาง A ในหน้า 3D พัดลม) · ถ้าต่อตรงต้องเป็น 0 · **ยังไม่ได้ยืนยันกับของจริง**
-- บูตมา: ฮีตเตอร์ปิด พัดลมปิด ฝาปิด ก่อนสร้าง task
-- **Serial (5 ธ.ค.):** บรรทัดสรุป 1 บรรทัดทุกครั้งที่ส่ง telemetry + บรรทัด event ทันที (`>>> MOSQUITO detected`, `trap -> …`, `heater ON/OFF`, `fan stall?`, `ESP-NOW channel -> N`) · ตั้ง `LOG_INFERENCE 1` ถ้าอยากเห็นคะแนนทุก 0.5 วิแบบเดิม
-  ```text
-  [   12.0s] LISTENING  mosq 0.02 (max 0.05)   -58.6 dBFS  25.8 C  heater ON   fan    0 rpm  gw LOST 0/6  drop 0
-  ```
-  ไม่มี gateway รอบจะห่าง ~2.8 วิ (รอ ACK 3 × 250 ms) · `max` = คะแนนสูงสุดในรอบนั้น · ตอนไม่ได้ฟังขึ้น `mosq -- (paused)`
-- `logLine()` + mutex `logLock` — ทุก task พิมพ์ Serial ทีละบรรทัด
-- ฟิลเตอร์ 200 Hz ตัดเสียงหึ่งแอร์ — โค้ดชุดเดียวกันอยู่ใน `node`, `ei_test`, `mic_record`, `mic_diag` ต้องแก้ให้ตรงกันทุกที่
-- ไม่ได้แก้ `msg.h` / `gateway.ino` — gateway กับ dashboard ใช้ได้เลย
+- **เหตุผลเรื่อง priority:** เทียบกันเฉพาะใน core เดียวกัน · core 1: `audio` สูงกว่า `inference` เพื่อให้อัดเสียงไม่หลุดระหว่างที่ AI คิด · core 0: `control` สูงกว่า `comms` เพื่อให้ตัดฮีตเตอร์ได้ทันทีแม้ Wi-Fi ยุ่ง
+- **IPC:** stream buffer (เสียง), queue `detections`, event group `trapEvents` (`BIT_MOSQUITO`, `BIT_LISTEN`), mutex `logLock` (Serial)
+- **ISR:** `onTach()` นับขาลงของ TACH (2 พัลส์/รอบ, กันสัญญาณรบกวน 2 ms) → rpm = พัลส์ต่อวินาที × 30 · `onPresence()` อ่าน OUT ของ LD2410C
 
----
+### Timeline 1 รอบดัก (~18 วิ)
 
-## สิ่งที่เรียนรู้ (สำคัญสำหรับรายงาน + Q&A)
-
-1. **ESP-NN ทำให้โมเดลบนบอร์ดผิด** — ความเงียบสนิทได้ Mosquito 1.00, ปิดแล้วได้ 0.02 · ไม่ได้หาต่อว่าผิดที่ kernel ไหน
-2. **ไมค์ต่อถูก** แต่**เสียงหึ่งแอร์ดังกว่าเสียงพูดเกือบ 20 dB** → ฟิลเตอร์ 200 Hz แก้ได้ (เงียบ −45 → −56 dBFS)
-3. **MFE ใน Edge Impulse ตั้ง low frequency 300 Hz** อยู่แล้ว — เสียงหึ่งแอร์ไม่ได้กวนโมเดลโดยตรง
-4. **Serial ส่งข้อมูลเดิมซ้ำไม่หยุด** — เจอทั้งตอนส่งดิบ 921600 และ (6 ธ.ค.) ตอนเปิดพอร์ตอ่าน 115200 ซ้ำโดยไม่ reset บอร์ด (ทั้ง pyserial และ perl) · reset บอร์ดก่อนอ่านแล้วปกติ · สาเหตุยังไม่รู้ (ฝั่งบอร์ดหรือชิป FTDI) · วิธีเลี่ยง: กด RST หลังเปิด Serial Monitor
-5. **โมเดลเคยเรียนทางลัด** "เสียงดัง = ยุง" แล้ว "พลังงานต่อเนื่องช่วง 300–1000 Hz = ยุง" → เติม Noise แก้ได้บางส่วน แต่ยิ่งเติม Noise ยุงยิ่งทายถูกน้อยลง (ข้อมูลไม่สมดุล)
-6. **MG996R ใช้ไฟจาก USB ไม่ได้** — กินกระแสตอนเริ่มหมุน ~1 A (ติดขัด ~2.5 A) เกินที่ USB จ่าย · และขา 5Vin ของบอร์ดรุ่นนี้ไม่มีไฟออกอยู่แล้ว เซอร์โวจึงไม่ขยับเลยจนย้ายไป LM2596
-
----
-
-## ฮาร์ดแวร์
-
-| บอร์ด | MAC | หมายเหตุ |
+| ขั้น | เวลา | ค่าในโค้ด |
 |---|---|---|
-| **node** | `d8:85:ac:d5:07:5c` | เสียบช่อง **COM** · Windows = COM5 · Mac = `/dev/cu.usbserial-A5069RR4` · `CDCOnBoot=default` |
-| **gateway** | `d8:85:ac:d4:ea:30` | Chawanwat flash ไว้ (`CDCOnBoot=cdc` → log ออกช่อง USB) · อ่าน SCD40/BH1750 (I2C 15/16) และ LD2410C OUT (ขา 8) อยู่แล้ว |
+| ฟัง + ยืนยัน | ~2.5 วิ | หน้าต่าง 1 วิ เลื่อนทุก 0.5 วิ · Mosquito > 0.8 ติดกัน **4** รอบ (`DETECT_THRESHOLD`, `DETECT_IN_A_ROW`) · AI 94 ms/รอบ |
+| OPENING | 0.8 วิ | เซอร์โวไป 180° (`SERVO_OPEN_US 2500`, `SERVO_MOVE_MS 800`) |
+| SUCKING | 10 วิ | พัดลม 100% (`SUCK_MS`) · ถ้าผ่าน 6 วิแล้ว < 300 rpm → log `fan stall?` |
+| CLOSING | 0.8 วิ | เซอร์โวกลับ 0° (`SERVO_CLOSED_US 500`) ขณะพัดลมยังหมุน |
+| SETTLING | 4 วิ | ปิดพัดลมรอหยุดสนิท (`QUIET_MS`) แล้วค่อย set `BIT_LISTEN` |
 
-**ขาของบอร์ด node:** INMP441 SCK/WS/SD → 4/5/6 · DS18B20 → 7 · พัดลม PWM → 15 (ผ่าน IRLZ44N), TACH → 16 (+4.7k ไป **3V3**) · เซอร์โว → 17 · IRLZ44N ฮีตเตอร์ → 18 (+4.7k Gate→GND)
+ระหว่าง OPENING–SETTLING ไม่นับผล AI เพราะเสียงพัดลมเคยได้คะแนนยุง 0.70
 
-**ของที่สั่งมาจริง (ต่างจาก README):**
-- แจ็ค DC ตัวเมีย **แบบมีสายแดง/ดำ** ไม่ใช่แบบขันน็อต (มีตัวผู้มาด้วย 1 ตัว ไม่ได้ใช้)
-- LM2596 **รุ่นมีจอ ปรับแรงดันได้** (ไม่ได้ล็อก 5 V) — ตั้ง 5.0 V ตอนยังไม่ต่อโหลด
-- IRLZ44N 10 ตัว · R 4.7k 20 ตัว · C 10000 µF **35 V** (ขาสั้นแบบ snap-in เสียบบอร์ดทดลองไม่ลง ยังไม่จำเป็น)
-- แผ่นความร้อน 39×12 mm **สายซิลิโคนลวดฝอย** ต้องปอกแล้วพันกับปลาย jumper + เทปพันสายไฟ (ห้ามเทปฟอยล์) · ยังไม่รู้ว่าเป็นรุ่น 5/12/24 V
-- ไม่ได้สั่ง: ตะแกรงครอบพัดลม (README ข้อ safety ต้องการ), มัลติมิเตอร์
+### ความปลอดภัย
 
-**ไฟ:** อะแดปเตอร์ 12 V → แจ็ค → ขั้ว IN ของ LM2596 · ขั้ว IN+ ใช้เป็นจุดต่อ 12 V ให้พัดลมขา 2 และแผ่นความร้อนด้วย (12 V ไม่ผ่านบอร์ดทดลอง) · IN− ต่อเข้าราง GND ให้ร่วมกับ ESP32 · OUT 5 V → เซอร์โว (และ LD2410C ถ้าย้ายมา node) · ESP32 ใช้ไฟจาก USB เสมอ ห้ามต่อ 5 V ของ LM2596 เข้าขา 5Vin ตอนเสียบ USB
+- บูตมา: ฮีตเตอร์ปิด พัดลมปิด ฝาปิด ก่อนสร้าง task
+- **ฮีตเตอร์ (lure):** คุม 69–71 °C · **ตัดทันทีถ้า ≥ 80 °C หรืออ่าน DS18B20 ไม่ได้ (NaN)**
+- ระวังน้ำยีสต์ (CO₂ lure) ห่างจากวงจร (safety ข้อ 4.3)
+
+### Serial
+
+- บรรทัดสรุปทุก 2 วิ + event ทันที (`>>> MOSQUITO detected`, `trap -> …`, `heater ON/OFF`, `fan stall?`)
+- **สั่งเซอร์โวเองได้** (115200, line ending "Newline"): `o` = เปิด, `c` = ปิด, ตัวเลข 0–180 = มุม, 500–2500 = µs
 
 ---
 
-## บั๊ก / เรื่องค้าง
+## AI
 
-- **LD2410C ย้ายมา node แล้ว (6 ธ.ค.)** → `msg.h` มีช่อง `presence` เพิ่ม (ขนาด struct เปลี่ยน) **ต้อง flash ใหม่ทั้งบอร์ด node และบอร์ด gateway พร้อมกัน** ถ้า flash แค่ฝั่งเดียว gateway จะทิ้งข้อความจาก node ทั้งหมด (`len != sizeof(Msg)`) · flash gateway ต้องใช้ `gateway/secrets.h` ที่ถูกต้อง (ยืนยันกับ Chawanwat) · dashboard ย้ายการ์ด Presence ไปกลุ่ม node แล้ว · M1 ยังผ่าน (node 3, gateway 2)
-- **ทดสอบเซนเซอร์ของ gateway ที่บอร์ด gateway เลย** — ไม่ต้อง flash โค้ดทดสอบ `gateway.ino` พิมพ์ `BH1750 ok  SCD40 ok` ตอนบูต และส่ง `co2_ppm`, `lux`, `presence` ทุก 5 วิเมื่อต่อ hotspot ได้ (การทดสอบบนบอร์ด node ทำให้ขา 15–18 ชนกับพัดลม/เซอร์โว/ฮีตเตอร์)
-- **gateway ทิ้งข้อความทั้งหมดหลัง node รีบูต** (seq เริ่ม 1 ใหม่ แต่ `isDuplicate()` จำค่าเดิม) — ไฟล์ของ Chawanwat · ระหว่างนี้รีเซ็ตบอร์ด gateway ทุกครั้งที่รีเซ็ตบอร์ด node
-- `gateway/secrets.h` บน Mac มีไฟล์แต่ยังไม่รู้ว่าค่าถูกไหม — **อย่า flash ทับบอร์ด gateway** จนกว่าจะยืนยันกับ Chawanwat
-- gateway ยังไม่มี store-and-forward และคำสั่ง lure กลับไป node
-- repo เป็น **private** — ต้องเปิด public หรือเชิญ TA ก่อนส่ง 8 ธ.ค. (M8)
-- เสียงยุงในข้อมูลเทรนน้อย และยังไม่ได้อัดผ่านไมค์จริง
-- บน Mac ยังเหลือ: stash `ei_test FFT print (Mac, not on Windows)` (จาก `node-tinyml` เก่า น่าจะซ้ำกับของใหม่) และไฟล์ HTML ที่ดาวน์โหลดไว้ใน `docs/` 3 ไฟล์ ยังไม่ได้ commit
+| | ค่า |
+|---|---|
+| เครื่องมือ | **Edge Impulse** project `B1ngzu/MozTrap` (id 1167820) **clone จาก public project 66054 ของ Shankar-16 (BSD-3) — ต้องอ้างอิงในรายงาน** |
+| ข้อมูล | ชุดเดิม ~10 นาที (เสียงยุง ~3 นาที ไม่ได้อัดผ่าน INMP441) + Noise ที่อัดเองด้วยมือถือ 2 รอบ (ปรบมือ, พูด, แอร์, เพลง) |
+| DSP | MFE: frame 20 ms, 40 filters, FFT 256, low frequency 300 Hz, noise floor −52 dB · ทำบนบอร์ดด้วยไลบรารี Edge Impulse |
+| Model | 1D CNN (conv 8 → 16, dropout 0.25), 100 epochs · int8 + EON · 2 class: Mosquito / Noise |
+| บนบอร์ด | หน้าต่าง 1 วิ เลื่อน 0.5 วิ · dsp 28 + nn 66 = **94 ms** ต่อรอบ (งบ 500 ms) |
+
+**ประวัติการเทรน**
+
+| รอบ | Accuracy | Mosquito | Noise |
+|---|---|---|---|
+| 1 ข้อมูลเดิม | 94.7% | 89.0% | 100% |
+| 2 + Noise อัดเอง | 93.8% | 86.3% | 97.8% |
+| 3 + Noise ต่อเนื่อง (v1.0.6 ที่ใช้อยู่) | 91.0% | 78.1% | 97.8% |
+
+**ปัญหาที่เจอและวิธีแก้ (ใช้ในรายงาน)**
+1. **ESP-NN ทำให้โมเดลผิด:** ห้องเงียบได้ Mosquito 1.00 · ปิดด้วย `build_opt.h` (`-DEI_CLASSIFIER_TFLITE_ENABLE_ESP_NN=0`) เหลือ 0.02 · nn ช้าลงจาก 4 เป็น 66 ms แต่ยังอยู่ในงบ · **ต้องมี `build_opt.h` ข้าง `.ino` ที่ใช้โมเดลเสมอ**
+2. **เสียงหึ่งแอร์/พัดลม:** high-pass 200 Hz (Butterworth อันดับ 4, กรองทีละ sample ใน task `audio`) ลดพื้นห้องเงียบจาก −45 เป็น −55.7 dBFS (~−11 dB) · ไม่ตัดช่วงเวลา ตัดเฉพาะความถี่ต่ำ
+3. **detect ผิดจากเสียงพูด:** เพิ่มจาก 2 เป็น 4 รอบติดกัน
+4. **ข้อมูลไม่สมดุล:** ยิ่งเติม Noise, Mosquito accuracy ยิ่งลด เพราะเสียงยุงมีน้อย
+
+---
+
+## ผลวัด (7 ธ.ค.)
+
+| ตัววัด | ผล | วิธีวัด |
+|---|---|---|
+| Detection rate | 5 cm **20/20**, 10 cm **18/20**, 20 cm **0/20** | เปิดเสียงยุงจากมือถือ 20 ครั้งต่อระยะ ระดับเสียงเท่ากัน |
+| False alarm | เงียบ 0, คนพูด 1, เพลง 1, แอร์/พัดลม 0 | 5 รอบต่อแบบ |
+| Packet delivery | **623/658 seq = 94.7%** ใน 22 นาที | นับ seq จาก Serial gateway (18:03–18:25) |
+| Gateway uptime | 22 นาทีไม่มี MQTT หลุด | Serial gateway |
+| AI latency | 94 ms/รอบ | log บนบอร์ด |
+
+ถ้าต้องการ mean/min/max และ latency cloud: `tools/metrics.py` (ต้องมี `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` และ `MQTT_*` สำหรับ `--latency`)
+
+---
+
+## Test sketch (`tests/`)
+
+| sketch | ใช้ทดสอบ |
+|---|---|
+| `fft_test`, `mic_test`, `mic_diag` | ไมค์ + FFT + ระดับเสียงก่อน/หลังฟิลเตอร์ |
+| `ei_test`, `ei_selftest` | โมเดลบนบอร์ด · `ei_selftest` ใช้เช็กทุกครั้งที่ลงโมเดลใหม่ (จับบั๊ก ESP-NN ได้) |
+| `mic_record` + `tools/record_wav.py` | อัดเสียงผ่าน INMP441 ไปเทรน (ยังไม่ได้ทดสอบ) |
+| `servo_test` | หามุมฝา (ปิด 0° / เปิด 180°) |
+| `fan_test` | พัดลม PWM + rpm |
+| `heater_test`, `heater_free_test` | คุม/วัดอุณหภูมิแผ่นความร้อน |
+| `ld2410_test` | radar |
+| `scd40_test`, `gateway_i2c_test` | เซนเซอร์ I2C ของ gateway |
+
+---
+
+## เรื่องที่รู้แล้วแต่ยังไม่ได้แก้ (เขียนเป็นข้อจำกัด / future work)
+
+- **เซอร์โวกระตุกหรือไม่ขยับเมื่อฮีตเตอร์เปิดอยู่:** ใช้ราง 5V ของ LM2596 ร่วมกัน ไฟตกตอนเซอร์โวเริ่มหมุน · ทางแก้: ปิดฮีตเตอร์ระหว่างรอบดัก, ใส่ C 10000 µF ใกล้เซอร์โว หรือแยกแหล่งจ่าย
+- **node ต่อ gateway ช้าตอนบูต (~1–2 นาที):** node เริ่มที่ `ESPNOW_CHANNEL` ใน `node/secrets.h` แล้วสลับ channel ทุก 5 ครั้งที่หาย ถ้าตั้งให้ตรงกับ channel ของ Wi-Fi gateway จะต่อทันที
+- **เปลี่ยน Wi-Fi ต้อง flash gateway ใหม่** (ค่าอยู่ใน `gateway/secrets.h`)
+- ระยะจับยุงสั้น (≤ 10 cm) เพราะเสียงยุงในชุดเทรนน้อยและไม่ได้อัดผ่านไมค์จริง → อัดผ่าน `mic_record` แล้วเทรนเพิ่ม หรือเพิ่ม `GAIN`
+- ยังไม่ได้ทดสอบกับยุงจริง, field test 24 ชม., failure test F1–F5 (`docs/FIELD_TEST.md`)
 
 ---
 
 ## ทำงานบน Mac
 
-- repo: `~/Developer/Personal/Embeded_Final_Project` (ไม่ใช่ path ใน `docs/HANDOFF.md`)
-- arduino-cli ที่มากับ IDE: `/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli` — ใช้ core และไลบรารีชุดเดียวกับ IDE (`~/Library/Arduino15`, `~/Documents/Arduino/libraries`)
-- ลงไว้แล้ว: esp32 core **3.3.12**, OneWire, DallasTemperature, arduinoFFT, SparkFun SCD4x, BH1750, PubSubClient, ArduinoJson, MozTrap_inferencing 1.0.6
-- FQBN บอร์ด node: `esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=default` · `node/` compile รอบแรก ~1 นาทีบน Mac (flash 76 %)
-- **Serial Monitor ใน IDE เปิดค้างจะ upload ไม่ได้** (พอร์ตถูก `serial-monitor` จอง) — ปิดก่อนทุกครั้ง
-- อ่าน Serial จาก terminal: reset บอร์ดก่อน (`esptool --after hard-reset chip-id` หรือกด RST) แล้วค่อยเปิดพอร์ต ไม่งั้นอาจได้ข้อความซ้ำ
-- `node/secrets.h` และ `gateway/secrets.h` มีบน Mac แล้ว (ไม่อยู่ใน git)
-
-## ทดสอบที่เหลือ (ต่อทีละชิ้น upload แล้วดู Serial ก่อนต่อชิ้นต่อไป)
-
-1. **LD2410C** — ✅ ต่อแล้ว · เหลือทดสอบเดินออกห่าง 10–20 วิต้องได้ `out:0` และทดสอบผ่าน dashboard หลัง flash ทั้งสองบอร์ด
-2. **แผ่นความร้อน** — ทำตาม `docs/HEATER_WIRING.md` ขั้น A–D · วัด R ก่อน (กำลังที่ 12 V = 144 ÷ R ต้องไม่เกิน ~6 W)
-3. **พัดลม** (PWM 15 ผ่าน IRLZ44N, TACH 16) — upload `node/` แล้วเปิดเสียงยุง: `LISTENING` พัดลมหยุด, `SUCKING` หมุนแรง ~10 วิ, บรรทัดสรุปขึ้น rpm หลายร้อย · ถ้ากลับด้าน แก้ `FAN_PWM_INVERTED`
-4. **closed loop ครบ** (พัดลม + เซอร์โว + ฮีตเตอร์บนบอร์ด node) แล้วอัดคลิป M4 · ผ่านแล้ว merge `node-control` เข้า `main`
-
-## ขั้นต่อไป (หลังทดสอบครบ)
-
-1. ประกอบ 2 บอร์ดตามตำแหน่งจริง แล้วเช็ก node → gateway → cloud → dashboard
-2. วัดผลส่วน D ของ `docs/AI_TESTING.md`
-3. (ถ้ามีเวลา) `tests/mic_record` → อัดเสียงผ่าน INMP441 → เทรนใหม่
-4. คุยกับ Chawanwat: บั๊ก `isDuplicate()`, LD2410C, งาน 2 (FFT fields ใน `msg.h`)
-
-## Milestone
-
-| ภายใน | งาน |
-|---|---|
-| 3 ธ.ค. | control task + ISR (โค้ดเสร็จ ✅) |
-| 5 ธ.ค. | ทดสอบทีละชิ้น: เซอร์โว ✅ SCD40 ✅ |
-| 6 ธ.ค. | LD2410C, แผ่นความร้อน, พัดลม |
-| 7 ธ.ค. | closed loop ครบ + ประกอบ 2 บอร์ด + วัดผล + อัดคลิป |
-| **8 ธ.ค.** | **Final presentation + demo** |
+- arduino-cli: `/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli`
+- **node:** `/dev/cu.usbserial-A5069RR4` · FQBN `esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=default`
+- **gateway:** `/dev/cu.usbmodem1101` · FQBN `esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,CDCOnBoot=cdc` · MAC `D8:85:AC:D4:EA:30`
+- **Serial Monitor ใน IDE เปิดค้างจะ upload ไม่ได้** (`Resource busy`) — ปิด IDE ก่อน
+- ไลบรารี: esp32 core 3.3.12, OneWire, DallasTemperature, arduinoFFT, SparkFun SCD4x, BH1750, PubSubClient, ArduinoJson, MozTrap_inferencing 1.0.6 (`ai/audio/ei-moztrap-arduino-1.0.6.zip`)
